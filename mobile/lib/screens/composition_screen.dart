@@ -104,8 +104,9 @@ class _CompositionScreenState extends State<CompositionScreen>
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     if (_loading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppColors.bgMain,
         body: Center(child: CircularProgressIndicator(color: AppColors.blue)),
       );
@@ -125,14 +126,14 @@ class _CompositionScreenState extends State<CompositionScreen>
                     children: [
                       Text(
                         I18nService.t('composition.no_measurement'),
-                        style: const TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: AppColors.textSecondary),
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: 16),
                       TextButton(
                         onPressed: () => context.go('/'),
                         child: Text(
                           I18nService.t('common.weigh_now'),
-                          style: const TextStyle(color: AppColors.blue, fontWeight: FontWeight.w600),
+                          style: TextStyle(color: AppColors.blue, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
@@ -152,14 +153,14 @@ class _CompositionScreenState extends State<CompositionScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: _buildHeader(),
             ),
             if (_measurement!['source'] == 'ble_weight')
               WeightHeroCard(weightKg: (_measurement!['weight_kg'] as num).toDouble())
             else ...[
             _buildTabBar(),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Expanded(
               child: TabBarView(
                 controller: _tabController,
@@ -178,8 +179,8 @@ class _CompositionScreenState extends State<CompositionScreen>
 
   Widget _buildTabBar() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(3),
+      margin: EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: AppColors.borderLight,
         borderRadius: BorderRadius.circular(12),
@@ -193,11 +194,11 @@ class _CompositionScreenState extends State<CompositionScreen>
         indicatorSize: TabBarIndicatorSize.tab,
         labelColor: Colors.white,
         unselectedLabelColor: AppColors.textSecondary,
-        labelStyle: const TextStyle(
+        labelStyle: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
-        unselectedLabelStyle: const TextStyle(
+        unselectedLabelStyle: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),
@@ -250,16 +251,16 @@ class _CompositionScreenState extends State<CompositionScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: EdgeInsets.symmetric(horizontal: 16),
                     child: WeightHeroCard(
                       weightKg: weight,
                       deltaWeight: prevWeight != null ? weight - prevWeight : null,
                       bmi: bmi,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: 16),
                   Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    margin: EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
                       color: AppColors.bgCard,
                       borderRadius: BorderRadius.circular(16),
@@ -267,7 +268,7 @@ class _CompositionScreenState extends State<CompositionScreen>
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.06),
                           blurRadius: 12,
-                          offset: const Offset(0, 2),
+                          offset: Offset(0, 2),
                         ),
                       ],
                     ),
@@ -278,10 +279,10 @@ class _CompositionScreenState extends State<CompositionScreen>
                           if (i > 0)
                             Divider(height: 1, color: AppColors.borderLight),
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                            padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
                             child: Text(
                               groups.keys.elementAt(i).toUpperCase(),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textMuted,
@@ -313,10 +314,10 @@ class _CompositionScreenState extends State<CompositionScreen>
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(16),
                     child: Text(
                       I18nService.t('composition.footnote'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         color: AppColors.textMuted,
                         fontStyle: FontStyle.italic,
@@ -327,9 +328,9 @@ class _CompositionScreenState extends State<CompositionScreen>
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: 16),
             child: SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -337,19 +338,19 @@ class _CompositionScreenState extends State<CompositionScreen>
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.blue,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
                 child: Text(
                   I18nService.t('composition.view_history'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
         ],
       ),
     );
@@ -366,7 +367,7 @@ class _CompositionScreenState extends State<CompositionScreen>
   Future<void> _shareAsImage() async {
     try {
       final Uint8List? imageBytes = await _screenshotController.capture(
-        delay: const Duration(milliseconds: 100),
+        delay: Duration(milliseconds: 100),
         pixelRatio: 2.0,
       );
       if (imageBytes == null) return;
@@ -388,7 +389,7 @@ class _CompositionScreenState extends State<CompositionScreen>
     return Row(
       children: [
         IconButton(
-          icon: const Icon(Icons.arrow_back_ios, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new, size: 20),
           onPressed: () {
             if (context.canPop()) {
               context.pop();
@@ -404,7 +405,7 @@ class _CompositionScreenState extends State<CompositionScreen>
             children: [
               Text(
                 I18nService.t('composition.title'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
@@ -413,7 +414,7 @@ class _CompositionScreenState extends State<CompositionScreen>
               if (_measurement != null)
                 Text(
                   _formatDate(_measurement!['measured_at']),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textMuted,
                   ),
@@ -425,7 +426,7 @@ class _CompositionScreenState extends State<CompositionScreen>
           Icon(Icons.check, color: AppColors.green, semanticLabel: I18nService.t('health.saved')),
         if (_measurement != null && _measurement!['source'] != 'ble_weight')
           IconButton(
-            icon: const Icon(Icons.share_outlined, size: 22),
+            icon: Icon(Icons.share_outlined, size: 22),
             onPressed: _shareAsImage,
             color: AppColors.blue,
           ),

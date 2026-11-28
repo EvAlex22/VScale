@@ -197,29 +197,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(),
               if (Platform.isIOS)
                 ListTile(
-                  leading: const Icon(Icons.account_circle_outlined),
+                  leading: Icon(Icons.account_circle_outlined),
                   title: Text(I18nService.t(_email == null ? 'google.signin' : 'google.signout')),
                   subtitle: _email != null ? Text(_email!) : !_googleReady && !_googleBusy
                       ? Text(I18nService.t('google.setup')) : null,
                   onTap: _googleReady && !_googleBusy ? _accountAction : null,
                 ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               if (_users.isEmpty || _mode == _ProfileMode.editForm || _mode == _ProfileMode.newForm)
                 _buildForm()
               else
                 _buildProfileList(),
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
             ],
           ),
         ),
@@ -242,7 +243,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Row(
       children: [
         IconButton(
-          icon: const Icon(Icons.arrow_back_ios, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new, size: 20),
           onPressed: () {
             if (_mode != _ProfileMode.list && _users.isNotEmpty) {
               setState(() => _mode = _ProfileMode.list);
@@ -256,7 +257,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
@@ -273,11 +274,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _buildCard([
           Row(
             children: [
-              const Icon(Icons.people_outline, size: 20, color: AppColors.blue),
-              const SizedBox(width: 8),
+              Icon(Icons.people_outline, size: 20, color: AppColors.blue),
+              SizedBox(width: 8),
               Text(
                 I18nService.t('profile.manage'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
@@ -285,11 +286,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           ..._users.map((user) {
             final isActive = user['id'] == _selectedUserId;
             return Container(
-              margin: const EdgeInsets.only(bottom: 8),
+              margin: EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
                 color: isActive ? AppColors.blueLight : AppColors.bgMain,
                 borderRadius: BorderRadius.circular(12),
@@ -298,7 +299,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     : Border.all(color: AppColors.borderLight),
               ),
               child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                contentPadding: EdgeInsets.symmetric(horizontal: 12),
                 leading: CircleAvatar(
                   radius: 18,
                   backgroundColor: isActive ? AppColors.blue : AppColors.borderLight,
@@ -324,24 +325,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     if (isActive)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: AppColors.green.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           I18nService.t('profile.active_badge'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
                             color: AppColors.green,
                           ),
                         ),
                       ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     GestureDetector(
                       onTap: () => _openEditForm(user),
-                      child: const Icon(
+                      child: Icon(
                         Icons.edit_outlined,
                         size: 18,
                         color: AppColors.textMuted,
@@ -358,7 +359,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             );
           }),
         ]),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
 
         // New Profile button
         GestureDetector(
@@ -367,11 +368,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.person_add_outlined, size: 22, color: AppColors.blue),
-                const SizedBox(width: 10),
+                Icon(Icons.person_add_outlined, size: 22, color: AppColors.blue),
+                SizedBox(width: 10),
                 Text(
                   I18nService.t('profile.new_profile'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: AppColors.blue,
@@ -394,7 +395,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           hint: I18nService.t('profile.name_placeholder'),
         ),
       ),
-      const SizedBox(height: 16),
+      SizedBox(height: 16),
       Row(
         children: [
           Expanded(
@@ -415,7 +416,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -431,7 +432,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 16),
+      SizedBox(height: 16),
       Row(
         children: [
           Expanded(
@@ -447,7 +448,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -472,13 +473,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 20),
+      SizedBox(height: 20),
       _formLabel(I18nService.t('profile.optional_measures')),
       Text(
         I18nService.t('profile.optional_desc'),
-        style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+        style: TextStyle(fontSize: 11, color: AppColors.textMuted),
       ),
-      const SizedBox(height: 8),
+      SizedBox(height: 8),
       Row(
         children: [
           Expanded(
@@ -488,7 +489,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               decoration: _inputDecoration(hint: I18nService.t('profile.waist')),
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(
             child: TextField(
               controller: _hipController,
@@ -498,7 +499,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 20),
+      SizedBox(height: 20),
       SizedBox(
         width: double.infinity,
         child: ElevatedButton(
@@ -506,14 +507,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.blue,
             foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
           ),
           child: Text(
             I18nService.t('profile.save_btn'),
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
           ),
         ),
       ),
@@ -523,7 +524,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildCard(List<Widget> children) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.bgCard,
         borderRadius: BorderRadius.circular(16),
@@ -531,7 +532,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 12,
-            offset: const Offset(0, 2),
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -544,10 +545,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _formLabel(String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: EdgeInsets.only(bottom: 6),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: AppColors.textLabel,
@@ -559,19 +560,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   InputDecoration _inputDecoration({String? hint}) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 13),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 13),
+      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.borderLight),
+        borderSide: BorderSide(color: AppColors.borderLight),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.borderLight),
+        borderSide: BorderSide(color: AppColors.borderLight),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.blue, width: 2),
+        borderSide: BorderSide(color: AppColors.blue, width: 2),
       ),
       filled: true,
       fillColor: AppColors.bgMain,

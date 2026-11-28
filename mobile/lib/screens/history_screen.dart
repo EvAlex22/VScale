@@ -66,8 +66,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     if (_loading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppColors.bgMain,
         body: Center(child: CircularProgressIndicator(color: AppColors.blue)),
       );
@@ -92,9 +93,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildTrendCard(),
-                        const SizedBox(height: 16),
+                        SizedBox(height: 16),
                         _buildRecords(),
-                        const SizedBox(height: 24),
+                        SizedBox(height: 24),
                       ],
                     ),
                   ),
@@ -110,7 +111,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _shareAsImage() async {
     try {
       final Uint8List? imageBytes = await _screenshotController.capture(
-        delay: const Duration(milliseconds: 100),
+        delay: Duration(milliseconds: 100),
         pixelRatio: 2.0,
       );
       if (imageBytes == null) return;
@@ -130,11 +131,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back_ios, size: 20),
+            icon: Icon(Icons.arrow_back_ios_new, size: 20),
             onPressed: () {
               if (context.canPop()) {
                 context.pop();
@@ -147,7 +148,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Expanded(
             child: Text(
               I18nService.t('history.title'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -156,7 +157,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
           if (_measurements.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.share_outlined, size: 22),
+              icon: Icon(Icons.share_outlined, size: 22),
               onPressed: _shareAsImage,
               color: AppColors.blue,
             ),
@@ -167,19 +168,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Widget _buildEmpty() {
     return Padding(
-      padding: const EdgeInsets.all(32),
+      padding: EdgeInsets.all(32),
       child: Center(
         child: Column(
           children: [
             Text(
               I18nService.t('history.no_measurements'),
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: AppColors.textSecondary),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             TextButton(
               onPressed: () => context.go('/'),
               child: Text(I18nService.t('common.weigh_now'),
-                  style: const TextStyle(color: AppColors.blue, fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: AppColors.blue, fontWeight: FontWeight.w600)),
             ),
           ],
         ),
@@ -195,7 +196,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     double delta30d = 0;
     if (_measurements.length > 1) {
-      final cutoff = DateTime.now().subtract(const Duration(days: 30));
+      final cutoff = DateTime.now().subtract(Duration(days: 30));
       final first = _measurements.first;
       final older = _measurements.where((m) {
         final dt = DateTime.tryParse(m['measured_at']?.toString() ?? '');
@@ -217,8 +218,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
+      margin: EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.bgCard,
         borderRadius: BorderRadius.circular(16),
@@ -226,7 +227,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 12,
-            offset: const Offset(0, 2),
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -241,7 +242,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 children: [
                   Text(
                     I18nService.t('history.weight_trend'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textMuted,
@@ -254,7 +255,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     children: [
                       Text(
                         avg.toStringAsFixed(2),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
@@ -262,7 +263,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                       Text(
                         ' ${I18nService.t('history.average')}',
-                        style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                        style: TextStyle(fontSize: 11, color: AppColors.textMuted),
                       ),
                     ],
                   ),
@@ -281,13 +282,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                   Text(
                     I18nService.t('history.variation_30d'),
-                    style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 10, color: AppColors.textMuted),
                   ),
                 ],
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           SizedBox(
             height: 160,
             child: spots.length > 1
@@ -302,7 +303,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           strokeWidth: 1,
                         ),
                       ),
-                      titlesData: const FlTitlesData(show: false),
+                      titlesData: FlTitlesData(show: false),
                       borderData: FlBorderData(show: false),
                       lineBarsData: [
                         LineChartBarData(
@@ -330,11 +331,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     child: Icon(Icons.bar_chart_rounded, size: 40, color: AppColors.textMuted),
                   ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Row(
             children: [
               _statBox(I18nService.t('history.max'), '${maxW.toStringAsFixed(2)} kg'),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               _statBox(I18nService.t('history.min'), '${minW.toStringAsFixed(2)} kg'),
             ],
           ),
@@ -346,16 +347,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget _statBox(String label, String value) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: AppColors.bgMain,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
           children: [
-            Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 2),
-            Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+            Text(label, style: TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+            SizedBox(height: 2),
+            Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
           ],
         ),
       ),
@@ -365,14 +366,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
   // ─── Column headers ───
   Widget _buildColumnHeaders() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
           SizedBox(
             width: 70,
             child: Text(
               I18nService.t('history.col_time'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,
@@ -382,7 +383,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Expanded(
             child: Text(
               I18nService.t('history.col_weight'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,
@@ -392,14 +393,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Expanded(
             child: Text(
               I18nService.t('history.col_fat'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,
               ),
             ),
           ),
-          const SizedBox(width: 30),
+          SizedBox(width: 30),
         ],
       ),
     );
@@ -433,8 +434,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
         });
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        margin: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         decoration: BoxDecoration(
           color: AppColors.bgCard,
           borderRadius: BorderRadius.circular(12),
@@ -442,7 +443,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.03),
               blurRadius: 6,
-              offset: const Offset(0, 1),
+              offset: Offset(0, 1),
             ),
           ],
         ),
@@ -452,7 +453,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             Container(
               width: 3,
               height: 24,
-              margin: const EdgeInsets.only(right: 10),
+              margin: EdgeInsetsDirectional.only(end: 10),
               decoration: BoxDecoration(
                 color: orange,
                 borderRadius: BorderRadius.circular(2),
@@ -463,7 +464,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               width: 62,
               child: Text(
                 groupKey,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: orange,
@@ -474,7 +475,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             Expanded(
               child: Text(
                 _formatGroupDelta(weightDelta),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: orange,
@@ -485,7 +486,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             Expanded(
               child: Text(
                 fatDelta != null ? _formatGroupDelta(fatDelta) : '--',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: orange,
@@ -540,8 +541,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
       },
       onLongPress: () => _confirmDelete(id),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        margin: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.blueLight : AppColors.bgCard,
           borderRadius: BorderRadius.circular(12),
@@ -556,7 +557,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               Container(
                 width: 20,
                 height: 20,
-                margin: const EdgeInsets.only(right: 8),
+                margin: EdgeInsetsDirectional.only(end: 8),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
@@ -566,7 +567,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   color: isSelected ? AppColors.blue : Colors.transparent,
                 ),
                 child: isSelected
-                    ? const Icon(Icons.check, size: 12, color: Colors.white)
+                    ? Icon(Icons.check, size: 12, color: Colors.white)
                     : null,
               ),
             ],
@@ -579,32 +580,32 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 dt != null
                     ? '${dt.month.toString().padLeft(2, '0')}/${dt.day.toString().padLeft(2, '0')}\n${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}'
                     : '--',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textMuted,
                   height: 1.4,
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             // Weight + delta
             Expanded(
               child: Row(
                 children: [
                   Text(
                     weight.toStringAsFixed(2),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  SizedBox(width: 4),
                   Text(
                     weightDelta != null
                         ? '${weightDelta >= 0 ? "+" : ""}${weightDelta.toStringAsFixed(1)}'
                         : '--',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -615,18 +616,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 children: [
                   Text(
                     fat?.toStringAsFixed(1) ?? '--',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  SizedBox(width: 4),
                   Text(
                     fatDelta != null
                         ? '${fatDelta >= 0 ? "+" : ""}${fatDelta.toStringAsFixed(1)}'
                         : '--',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -670,7 +671,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 8,
-            offset: const Offset(0, -2),
+            offset: Offset(0, -2),
           ),
         ],
       ),
@@ -681,8 +682,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               icon: Icons.compare_arrows_rounded,
               label: I18nService.t('history.comparison_btn'),
               colors: _compareMode
-                  ? [const Color(0xFFE67E22), const Color(0xFFF39C12)]
-                  : [const Color(0xFFE67E22), const Color(0xFFF39C12)],
+                  ? [Color(0xFFE67E22), Color(0xFFF39C12)]
+                  : [Color(0xFFE67E22), Color(0xFFF39C12)],
               onPressed: () {
                 if (_compareMode && canCompare) {
                   final ids = _selectedIds.toList();
@@ -699,12 +700,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   : null,
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(
             child: _buildGradientButton(
               icon: Icons.ios_share_rounded,
               label: I18nService.t('history.export_btn'),
-              colors: [const Color(0xFF4A90D9), const Color(0xFF6C5CE7)],
+              colors: [Color(0xFF4A90D9), Color(0xFF6C5CE7)],
               onPressed: _shareAsImage,
             ),
           ),
@@ -726,7 +727,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         onTap: onPressed,
         borderRadius: BorderRadius.circular(14),
         child: Ink(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             gradient: LinearGradient(
@@ -739,26 +740,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, color: Colors.white, size: 18),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
                   fontSize: 14,
                 ),
               ),
               if (badge != null) ...[
-                const SizedBox(width: 6),
+                SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     badge,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,

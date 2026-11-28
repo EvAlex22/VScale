@@ -16,7 +16,7 @@ class GoalCard extends StatelessWidget {
     required this.goal,
     this.currentWeight,
     this.idealWeight,
-    this.measurements = const [],
+    this.measurements = [],
     this.onGoalUpdated,
   });
 
@@ -28,7 +28,7 @@ class GoalCard extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.bgCard,
-      shape: const RoundedRectangleBorder(
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
@@ -43,23 +43,23 @@ class GoalCard extends StatelessWidget {
             children: [
               Text(
                 I18nService.t('overview.goal_define'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               TextField(
                 controller: controller,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
                   labelText: '${I18nService.t('overview.goal_target')} (kg)',
                   suffixText: 'kg',
                 ),
                 autofocus: true,
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               if (idealWeight != null)
                 SizedBox(
                   width: double.infinity,
@@ -73,7 +73,7 @@ class GoalCard extends StatelessWidget {
                     ),
                   ),
                 ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -111,15 +111,15 @@ class GoalCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(context),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text(
               '${I18nService.t('overview.goal_target')}: ${targetWeight.toStringAsFixed(1)} kg',
-              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               I18nService.t('overview.no_measurements'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11, color: AppColors.textMuted, fontStyle: FontStyle.italic,
               ),
             ),
@@ -151,7 +151,7 @@ class GoalCard extends StatelessWidget {
   Widget _buildCard({required BuildContext context, required Widget child}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.bgCard,
         borderRadius: BorderRadius.circular(16),
@@ -159,7 +159,7 @@ class GoalCard extends StatelessWidget {
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 12,
-            offset: const Offset(0, 2),
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -174,7 +174,7 @@ class GoalCard extends StatelessWidget {
         Expanded(
           child: Text(
             I18nService.t('overview.goal_title'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
@@ -183,7 +183,7 @@ class GoalCard extends StatelessWidget {
         ),
         GestureDetector(
           onTap: () => _showEditGoal(context),
-          child: const Icon(Icons.edit_outlined, size: 18, color: AppColors.textMuted),
+          child: Icon(Icons.edit_outlined, size: 18, color: AppColors.textMuted),
         ),
       ],
     );

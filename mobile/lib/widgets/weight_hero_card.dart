@@ -23,7 +23,7 @@ class WeightHeroCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppColors.bgCard,
           borderRadius: BorderRadius.circular(16),
@@ -31,7 +31,7 @@ class WeightHeroCard extends StatelessWidget {
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.06),
               blurRadius: 12,
-              offset: const Offset(0, 2),
+              offset: Offset(0, 2),
             ),
           ],
         ),
@@ -40,14 +40,14 @@ class WeightHeroCard extends StatelessWidget {
           children: [
             Text(
               I18nService.t('overview.current_weight'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textLabel,
                 letterSpacing: 0.8,
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -58,17 +58,17 @@ class WeightHeroCard extends StatelessWidget {
                   children: [
                     Text(
                       weightKg.toStringAsFixed(2),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 42,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                         height: 1,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    SizedBox(width: 4),
                     Text(
                       I18nService.t('common.kg'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         color: AppColors.textMuted,
                       ),
@@ -79,7 +79,7 @@ class WeightHeroCard extends StatelessWidget {
               ],
             ),
             if (bmi != null) ...[
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               BmiBar(bmi: bmi!),
             ],
           ],
@@ -92,7 +92,7 @@ class WeightHeroCard extends StatelessWidget {
     if (deltaWeight == null || deltaWeight == 0) {
       return Text(
         '= ${I18nService.t('overview.same_weight')}',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           color: AppColors.textMuted,
           fontWeight: FontWeight.w600,
@@ -109,7 +109,7 @@ class WeightHeroCard extends StatelessWidget {
       children: [
         Text(
           I18nService.t('overview.previous'),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10,
             color: AppColors.textMuted,
           ),

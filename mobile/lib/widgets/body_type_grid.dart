@@ -54,9 +54,9 @@ class BodyTypeGrid extends StatelessWidget {
               height: _cellH * _rows,
               child: Column(
                 children: [
-                  const SizedBox(height: _cellH - 7),
+                  SizedBox(height: _cellH - 7),
                   _label('24,9'),
-                  const SizedBox(height: _cellH * 2 - 7),
+                  SizedBox(height: _cellH * 2 - 7),
                   _label('18,5'),
                 ],
               ),
@@ -91,12 +91,12 @@ class BodyTypeGrid extends StatelessWidget {
           ],
         ),
 
-        const SizedBox(height: 6),
+        SizedBox(height: 6),
 
         // Bottom X-axis
         Row(
           children: [
-            const SizedBox(
+            SizedBox(
               width: 28,
               child: Text('BMI',
                   style: TextStyle(
@@ -136,19 +136,19 @@ class BodyTypeGrid extends StatelessWidget {
           ],
         ),
 
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
 
         Text(
           I18nService.t('body_type.$bodyTypeKey'),
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: 6),
         Text(
           I18nService.t('body_type_desc.$bodyTypeKey'),
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 13, color: AppColors.textSecondary, height: 1.5),
         ),
       ],
@@ -198,7 +198,7 @@ class BodyTypeGrid extends StatelessWidget {
         ),
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: EdgeInsets.symmetric(horizontal: 4),
             child: Text(
               I18nService.t('body_type.$key'),
               textAlign: TextAlign.center,
@@ -217,7 +217,7 @@ class BodyTypeGrid extends StatelessWidget {
 
   Widget _label(String text) => Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w500,
             color: AppColors.textMuted),

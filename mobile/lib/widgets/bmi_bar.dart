@@ -42,7 +42,7 @@ class BmiBar extends StatelessWidget {
             _label(I18nService.t('bmi.obese_short')),
           ],
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: 4),
         // Bar
         LayoutBuilder(
           builder: (context, constraints) {
@@ -55,7 +55,7 @@ class BmiBar extends StatelessWidget {
                   height: 8,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(4),
-                    gradient: const LinearGradient(
+                    gradient: LinearGradient(
                       colors: [
                         AppColors.blue,
                         AppColors.green,
@@ -83,7 +83,7 @@ class BmiBar extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: 6),
         Text(
           _statusLabel(),
           style: TextStyle(
@@ -99,7 +99,7 @@ class BmiBar extends StatelessWidget {
   Widget _label(String text) {
     return Text(
       text.toUpperCase(),
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 8,
         fontWeight: FontWeight.w600,
         color: AppColors.textMuted,

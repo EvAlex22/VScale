@@ -34,7 +34,7 @@ class WeightControlTips extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.borderLight),
       ),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -47,7 +47,7 @@ class WeightControlTips extends StatelessWidget {
             invertColor: false,
             showIdealLabel: true,
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           _buildIndicatorRow(
             icon: Icons.fitness_center_outlined,
             label: I18nService.t('report.muscle_label'),
@@ -56,7 +56,7 @@ class WeightControlTips extends StatelessWidget {
             currentValue: currentMuscle,
             invertColor: true,
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           _buildIndicatorRow(
             icon: Icons.water_drop_outlined,
             label: '${I18nService.t('report.fat_label')} Kg',
@@ -65,10 +65,10 @@ class WeightControlTips extends StatelessWidget {
             currentValue: currentFat,
             invertColor: false,
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           Text(
             _getWeightTipText(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               color: AppColors.textSecondary,
               height: 1.5,
@@ -110,11 +110,11 @@ class WeightControlTips extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -131,14 +131,14 @@ class WeightControlTips extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         _buildProgressBar(markerPosition),
         if (showIdealLabel) ...[
-          const SizedBox(height: 4),
+          SizedBox(height: 4),
           Center(
             child: Text(
               '${I18nService.t('report.ideal_weight')} ${idealWeight.toStringAsFixed(1)}Kg',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 color: AppColors.textMuted,
               ),
@@ -172,14 +172,14 @@ class WeightControlTips extends StatelessWidget {
                       flex: (markerPosition * 100).round().clamp(1, 99),
                       child: Container(
                         height: barHeight,
-                        color: const Color(0xFF5B9BD5),
+                        color: Color(0xFF5B9BD5),
                       ),
                     ),
                     Expanded(
                       flex: ((1 - markerPosition) * 100).round().clamp(1, 99),
                       child: Container(
                         height: barHeight,
-                        color: const Color(0xFF7BB3E0),
+                        color: Color(0xFF7BB3E0),
                       ),
                     ),
                   ],

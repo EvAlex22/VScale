@@ -48,10 +48,10 @@ class CompositionBar extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 4),
+                SizedBox(width: 4),
                 Text(
                   name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: AppColors.textPrimary,
@@ -60,7 +60,7 @@ class CompositionBar extends StatelessWidget {
               ],
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: tagBgColor,
                 borderRadius: BorderRadius.circular(8),
@@ -76,7 +76,7 @@ class CompositionBar extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: 6),
 
         // Row 2 + 3: bar with value text inside
         LayoutBuilder(
@@ -136,7 +136,7 @@ class CompositionBar extends StatelessWidget {
                           child: Center(
                             child: Text(
                               '${value.toStringAsFixed(1)} kg',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
@@ -150,7 +150,7 @@ class CompositionBar extends StatelessWidget {
 
                 // Standard range marker below bar
                 if (hasRange) ...[
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   SizedBox(
                     height: 16,
                     width: barWidth,
@@ -181,7 +181,7 @@ class CompositionBar extends StatelessWidget {
                                       width: 1.5,
                                     ),
                                   ),
-                                  borderRadius: const BorderRadius.only(
+                                  borderRadius: BorderRadius.only(
                                     bottomLeft: Radius.circular(2),
                                     bottomRight: Radius.circular(2),
                                   ),
@@ -199,7 +199,7 @@ class CompositionBar extends StatelessWidget {
                             I18nService.t('standard_range'),
                             textAlign: TextAlign.center,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w500,
                               color: AppColors.textMuted,

@@ -31,7 +31,7 @@ class _MetricRowState extends State<MetricRow> {
         InkWell(
           onTap: () => setState(() => _expanded = !_expanded),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 // Metric name
@@ -51,7 +51,7 @@ class _MetricRowState extends State<MetricRow> {
                 // Status badge
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: widget.isMissing
                         ? AppColors.bgMain
@@ -69,7 +69,7 @@ class _MetricRowState extends State<MetricRow> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 // Value
                 SizedBox(
                   width: 70,
@@ -87,7 +87,7 @@ class _MetricRowState extends State<MetricRow> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
+                SizedBox(width: 4),
                 Icon(
                   _expanded
                       ? Icons.keyboard_arrow_up
@@ -103,20 +103,20 @@ class _MetricRowState extends State<MetricRow> {
         if (_expanded)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   c.desc,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,
                     height: 1.4,
                   ),
                 ),
                 if (c.bounds.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   _buildZoneBar(c),
                 ],
               ],
@@ -141,10 +141,10 @@ class _MetricRowState extends State<MetricRow> {
   }
 
   Widget _buildZoneBar(ClassificationResult c) {
-    if (c.bounds.length < 3) return const SizedBox.shrink();
+    if (c.bounds.length < 3) return SizedBox.shrink();
 
     final boundsRange = c.bounds.last - c.bounds.first;
-    if (boundsRange <= 0) return const SizedBox.shrink();
+    if (boundsRange <= 0) return SizedBox.shrink();
 
     final min = c.bounds.first - boundsRange * 0.3;
     final max = c.bounds.last + boundsRange * 0.3;

@@ -187,6 +187,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     // Listen for BLE completion to save measurement
     ref.listen<AsyncValue<BleState>>(bleStateProvider, (previous, next) {
       next.whenData((state) {
@@ -206,7 +207,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final bleState = ref.watch(bleStateProvider);
 
     if (_loading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppColors.bgMain,
         body: Center(child: CircularProgressIndicator(color: AppColors.blue)),
       );
@@ -223,14 +224,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onRefresh: _loadData,
           color: AppColors.blue,
           child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            physics: AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Header
                 _buildHeader(),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
 
                 // Weight Hero Card
                 if (_lastMeasurement != null) ...[
@@ -257,11 +258,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ] else ...[
                   _buildNoMeasurements(),
                 ],
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
 
                 // Weigh Now Button
                 _buildWeighButton(bleState),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
 
                 // Goal Card (show even without measurements)
                 if (_goals.isNotEmpty)
@@ -276,11 +277,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     measurements: _allMeasurements,
                     onGoalUpdated: _loadData,
                   ),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
 
                 // Quick Actions
                 _buildQuickActions(),
-                const SizedBox(height: 24),
+                SizedBox(height: 24),
               ],
             ),
           ),
@@ -298,16 +299,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               Text(
                 '${_greeting()}, ${_user?['name']?.toString().split(' ').first ?? ''}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 2),
+              SizedBox(height: 2),
               Text(
                 I18nService.t('overview.app_subtitle'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textMuted,
                 ),
@@ -345,7 +346,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(32),
+            padding: EdgeInsets.all(32),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -358,8 +359,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 _languagePicker(),
-                const SizedBox(height: 24),
-                const Text(
+                SizedBox(height: 24),
+                Text(
                   'BioScale',
                   style: TextStyle(
                     fontSize: 28,
@@ -367,16 +368,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   I18nService.t('overview.create_profile_cta'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 14,
                   ),
                 ),
-                const SizedBox(height: 32),
+                SizedBox(height: 32),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
@@ -387,14 +388,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.blue,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     child: Text(
                       I18nService.t('overview.create_profile_btn'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 16,
                       ),
@@ -412,7 +413,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _buildNoMeasurements() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      padding: EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       decoration: BoxDecoration(
         color: AppColors.bgCard,
         borderRadius: BorderRadius.circular(16),
@@ -420,7 +421,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 12,
-            offset: const Offset(0, 2),
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -429,30 +430,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColors.blueLight,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.monitor_weight_outlined,
               size: 32,
               color: AppColors.blue,
             ),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           Text(
             I18nService.t('overview.no_measurements_title'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Text(
             I18nService.t('overview.no_measurements_subtitle'),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 13,
               height: 1.4,
@@ -518,7 +519,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               foregroundColor: Colors.white,
               disabledBackgroundColor: bgColor.withValues(alpha: 0.8),
               disabledForegroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 18),
+              padding: EdgeInsets.symmetric(vertical: 18),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -526,7 +527,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 16,
                 letterSpacing: 0.5,
@@ -536,10 +537,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         if (!isDisabled && !isComplete)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: EdgeInsets.only(top: 6),
             child: Text(
               I18nService.t('overview.weigh_hint'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 color: AppColors.textMuted,
                 fontStyle: FontStyle.italic,
@@ -561,7 +562,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _loadData();
           },
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: 12),
         _actionBtn(
           icon: Icons.analytics_outlined,
           label: I18nService.t('overview.quick_composition'),
@@ -570,7 +571,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _loadData();
           },
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: 12),
         _actionBtn(
           icon: Icons.person_outline,
           label: I18nService.t('overview.quick_profile'),
@@ -579,7 +580,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _loadData();
           },
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: 12),
         _actionBtn(
           icon: Icons.settings_outlined,
           label: I18nService.t('overview.quick_settings'),
@@ -601,7 +602,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: EdgeInsets.symmetric(vertical: 16),
           decoration: BoxDecoration(
             color: AppColors.bgCard,
             borderRadius: BorderRadius.circular(16),
@@ -609,18 +610,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.06),
                 blurRadius: 12,
-                offset: const Offset(0, 2),
+                offset: Offset(0, 2),
               ),
             ],
           ),
           child: Column(
             children: [
               Icon(icon, color: AppColors.blue, size: 28),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Text(
                 label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,

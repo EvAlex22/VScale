@@ -39,22 +39,43 @@ final _router = GoRouter(
   ],
 );
 
-class BioScaleApp extends StatelessWidget {
+class BioScaleApp extends StatefulWidget {
   const BioScaleApp({super.key});
 
   @override
+  State<BioScaleApp> createState() => _BioScaleAppState();
+}
+
+class _BioScaleAppState extends State<BioScaleApp> {
+  @override
+  void initState() {
+    super.initState();
+    AppTheme.restoreMode();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<String>(
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppTheme.mode,
+      builder: (context, mode, _) {
+        final dark = mode == ThemeMode.dark || (mode == ThemeMode.system && MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+        return ValueListenableBuilder<String>(
       valueListenable: I18nService.language,
       builder: (_, language, __) => MaterialApp.router(
       locale: Locale(language),
       supportedLocales: I18nService.languages.keys.map((code) => Locale(code)),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      title: 'BioScale',
-      theme: AppTheme.lightTheme,
+      title: 'VScale',
+      theme: AppTheme.build(dark),
+      builder: (context, child) => Directionality(
+        textDirection: language == 'he' ? TextDirection.rtl : TextDirection.ltr,
+        child: child ?? const SizedBox.shrink(),
+      ),
       routerConfig: _router,
       debugShowCheckedModeBanner: false,
       ),
+    );
+      },
     );
   }
 }

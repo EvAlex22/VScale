@@ -34,7 +34,11 @@ class I18nService {
     }
   }
 
+  static const _appearance = {"en":{"appearance.title":"Appearance","appearance.system":"System","appearance.light":"Light","appearance.dark":"Dark","appearance.google":"Google account","appearance.signin":"Sign in with Google","appearance.signout":"Sign out","appearance.error":"Google sign-in failed. Please try again."},"he":{"appearance.title":"תצוגה","appearance.system":"מערכת","appearance.light":"בהיר","appearance.dark":"כהה","appearance.google":"חשבון Google","appearance.signin":"כניסה עם Google","appearance.signout":"התנתקות","appearance.error":"הכניסה ל-Google נכשלה. נסו שוב."},"ru":{"appearance.title":"Оформление","appearance.system":"Системная","appearance.light":"Светлая","appearance.dark":"Тёмная","appearance.google":"Аккаунт Google","appearance.signin":"Войти через Google","appearance.signout":"Выйти","appearance.error":"Не удалось войти через Google. Повторите попытку."},"pt":{"appearance.title":"Aparência","appearance.system":"Sistema","appearance.light":"Claro","appearance.dark":"Escuro","appearance.google":"Conta Google","appearance.signin":"Entrar com Google","appearance.signout":"Sair","appearance.error":"Falha ao entrar com Google. Tente novamente."},"es":{"appearance.title":"Apariencia","appearance.system":"Sistema","appearance.light":"Claro","appearance.dark":"Oscuro","appearance.google":"Cuenta de Google","appearance.signin":"Iniciar sesión con Google","appearance.signout":"Cerrar sesión","appearance.error":"Error al iniciar sesión. Inténtalo de nuevo."},"fr":{"appearance.title":"Apparence","appearance.system":"Système","appearance.light":"Clair","appearance.dark":"Sombre","appearance.google":"Compte Google","appearance.signin":"Se connecter avec Google","appearance.signout":"Se déconnecter","appearance.error":"Échec de la connexion Google. Réessayez."}};
+
   static String t(String key) {
+    final appearance = _appearance[language.value]?[key];
+    if (appearance != null) return appearance;
     return _translations[language.value]?[key]
         ?? _translations['pt']?[key]
         ?? key;

@@ -47,7 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (mounted) setState(() => _account = null);
       }
     } catch (_) {
-      if (mounted) _showMessage('Google sign-in failed. Please try again.', false);
+      if (mounted) _showMessage(I18nService.t('appearance.error'), false);
     } finally {
       if (mounted) setState(() => _googleBusy = false);
     }
@@ -59,7 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       backgroundColor: AppColors.bgMain,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -67,7 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back_ios, size: 20),
+                    icon: Icon(Icons.arrow_back_ios_new, size: 20),
                     onPressed: () {
                       if (context.canPop()) {
                         context.pop();
@@ -79,7 +79,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   Text(
                     I18nService.t('settings.title'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
@@ -87,8 +87,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: 20),
 
+              _sectionLabel(I18nService.t('appearance.title')),
+              _buildCard([
+                SegmentedButton<ThemeMode>(
+                  segments: [
+                    ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.settings_brightness), label: Text(I18nService.t('appearance.system'))),
+                    ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined), label: Text(I18nService.t('appearance.light'))),
+                    ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined), label: Text(I18nService.t('appearance.dark'))),
+                  ],
+                  selected: {AppTheme.mode.value},
+                  onSelectionChanged: (value) => AppTheme.setMode(value.first),
+                ),
+              ]),
+              SizedBox(height: 20),
               // Language
               _sectionLabel(I18nService.t('settings.language')),
               _buildCard([
@@ -107,8 +120,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         setState(() {});
                       },
                       child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        margin: EdgeInsets.symmetric(horizontal: 6),
+                        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
@@ -119,8 +132,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         child: Column(
                           children: [
-                            Text(entry.value['flag']!, style: const TextStyle(fontSize: 24)),
-                            const SizedBox(height: 4),
+                            Text(entry.value['flag']!, style: TextStyle(fontSize: 24)),
+                            SizedBox(height: 4),
                             Text(
                               entry.value['name']!,
                               style: TextStyle(
@@ -136,20 +149,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   }).toList(),
                 ),
               ]),
-              const SizedBox(height: 20),
+              SizedBox(height: 20),
 
               if (Platform.isIOS) ...[
-                _sectionLabel('Google account'),
+                _sectionLabel(I18nService.t('appearance.google')),
                 _buildCard([
                   if (_account != null) Text(_account!.email),
                   if (_googleBusy)
-                    const LinearProgressIndicator()
+                    LinearProgressIndicator()
                   else
-                    _actionButton(_account == null ? 'Sign in with Google' : 'Sign out', Icons.account_circle_outlined, _toggleGoogle),
+                    _actionButton(_account == null ? I18nService.t('appearance.signin') : I18nService.t('appearance.signout'), Icons.account_circle_outlined, _toggleGoogle),
                 ]),
-                const SizedBox(height: 20),
-                _buildCard([const HealthExportCard()]),
-                const SizedBox(height: 20),
+                SizedBox(height: 20),
+                _buildCard([HealthExportCard()]),
+                SizedBox(height: 20),
               ],
 
               // Data Management
@@ -160,7 +173,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Icons.description_outlined,
                   _exportCsv,
                 ),
-                const Divider(height: 1),
+                Divider(height: 1),
                 _actionButton(
                   I18nService.t('settings.clear_history'),
                   Icons.delete_sweep_outlined,
@@ -168,27 +181,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: AppColors.yellow,
                 ),
               ]),
-              const SizedBox(height: 20),
+              SizedBox(height: 20),
 
               // Privacy
               _sectionLabel(I18nService.t('settings.privacy')),
               _buildCard([
                 Text(
                   I18nService.t('settings.privacy_text'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
                     height: 1.5,
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
                     onPressed: _deleteAllData,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.red,
-                      side: const BorderSide(color: AppColors.red),
+                      side: BorderSide(color: AppColors.red),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -197,37 +210,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ]),
-              const SizedBox(height: 20),
+              SizedBox(height: 20),
 
               // About
               _sectionLabel(I18nService.t('settings.about')),
               _buildCard([
-                const Text(
-                  'BioScale v1.3.1',
+                Text(
+                  'VScale v1.4.0',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   I18nService.t('settings.about_desc'),
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   I18nService.t('settings.about_copyright'),
-                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
                 ),
               ]),
 
               // Message
               if (_message != null) ...[
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(12),
+                  padding: EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: _isSuccess ? AppColors.greenLight : AppColors.redLight,
                     borderRadius: BorderRadius.circular(8),
@@ -242,7 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
             ],
           ),
         ),
@@ -252,10 +265,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _sectionLabel(String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: 8),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
           color: AppColors.textMuted,
@@ -268,7 +281,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildCard(List<Widget> children) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.bgCard,
         borderRadius: BorderRadius.circular(16),
@@ -276,7 +289,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 12,
-            offset: const Offset(0, 2),
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -291,11 +304,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
             Icon(icon, size: 20, color: color ?? AppColors.blue),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Text(
                 text,
@@ -306,7 +319,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
-            Icon(Icons.chevron_right, size: 20, color: AppColors.textMuted),
+            Icon(Icons.arrow_forward_ios, size: 20, color: AppColors.textMuted),
           ],
         ),
       ),
@@ -378,7 +391,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _message = msg;
       _isSuccess = success;
     });
-    Future.delayed(const Duration(seconds: 4), () {
+    Future.delayed(Duration(seconds: 4), () {
       if (mounted) setState(() => _message = null);
     });
   }

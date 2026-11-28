@@ -1,15 +1,18 @@
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppColors {
-  static const bgMain = Color(0xFFF5F7FA);
-  static const bgCard = Color(0xFFFFFFFF);
-  static const textPrimary = Color(0xFF1A2138);
-  static const textSecondary = Color(0xFF5A6B80);
-  static const textMuted = Color(0xFF8E9AAF);
-  static const textLabel = Color(0xFF4A5568);
-  static const blue = Color(0xFF4A90D9);
-  static const blueLight = Color(0x144A90D9);
+  static bool dark = false;
+  static Color get bgMain => dark ? const Color(0xFF0D1113) : const Color(0xFFF5F7FA);
+  static Color get bgCard => dark ? const Color(0xFF191F23) : const Color(0xFFFFFFFF);
+  static Color get textPrimary => dark ? const Color(0xFFF3F6F7) : const Color(0xFF1A2138);
+  static Color get textSecondary => dark ? const Color(0xFFB5C0C5) : const Color(0xFF5A6B80);
+  static Color get textMuted => dark ? const Color(0xFF91A0A8) : const Color(0xFF8E9AAF);
+  static Color get textLabel => dark ? const Color(0xFFC1CBD0) : const Color(0xFF4A5568);
+  static Color get blue => dark ? const Color(0xFF2DD4BF) : const Color(0xFF007E80);
+  static Color get blueLight => dark ? const Color(0x242DD4BF) : const Color(0x14007E80);
   static const green = Color(0xFF2ECC71);
   static const greenLight = Color(0x142ECC71);
   static const red = Color(0xFFE74C3C);
@@ -20,7 +23,7 @@ class AppColors {
   static const purpleLight = Color(0x146C5CE7);
   static const greenDark = Color(0xFF27AE60);
   static const greenDarkLight = Color(0x1427AE60);
-  static const borderLight = Color(0xFFE8ECF1);
+  static Color get borderLight => dark ? const Color(0xFF303B42) : const Color(0xFFE8ECF1);
 
   // Status colors matching Python classifications
   static Color statusColor(String color) {
@@ -59,20 +62,42 @@ class AppColors {
 }
 
 class AppTheme {
-  static ThemeData get lightTheme {
+  static final mode = ValueNotifier<ThemeMode>(ThemeMode.system);
+  static Future<File> _modeFile() async => File('${(await getApplicationSupportDirectory()).path}/vscale_theme.txt');
+  static Future<void> restoreMode() async {
+    try {
+      final file = await _modeFile();
+      if (await file.exists()) {
+        final name = await file.readAsString();
+        mode.value = ThemeMode.values.firstWhere((m) => m.name == name, orElse: () => ThemeMode.system);
+      }
+    } catch (_) {}
+  }
+  static Future<void> setMode(ThemeMode value) async {
+    mode.value = value;
+    try {
+      final file = await _modeFile();
+      await file.parent.create(recursive: true);
+      await file.writeAsString(value.name);
+    } catch (_) {}
+  }
+  static ThemeData get lightTheme => build(false);
+  static ThemeData get darkTheme => build(true);
+  static ThemeData build(bool dark) {
+    AppColors.dark = dark;
     final bodyTextStyle = GoogleFonts.inter();
-    final displayTextStyle = GoogleFonts.nunito();
+    final displayTextStyle = GoogleFonts.inter();
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: dark ? Brightness.dark : Brightness.light,
       scaffoldBackgroundColor: AppColors.bgMain,
-      colorScheme: const ColorScheme.light(
+      colorScheme: ColorScheme.fromSeed(seedColor: AppColors.blue, brightness: dark ? Brightness.dark : Brightness.light,
         primary: AppColors.blue,
         secondary: AppColors.green,
         error: AppColors.red,
         surface: AppColors.bgCard,
-        onPrimary: Colors.white,
+        onPrimary: dark ? const Color(0xFF0D1113) : Colors.white,
         onSecondary: Colors.white,
         onError: Colors.white,
         onSurface: AppColors.textPrimary,
@@ -104,7 +129,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.blue,
-          side: const BorderSide(color: AppColors.borderLight),
+          side: BorderSide(color: AppColors.borderLight),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -130,13 +155,13 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.nunito(
+        titleTextStyle: GoogleFonts.inter(
           fontSize: 20,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
         ),
       ),
-      dividerTheme: const DividerThemeData(
+      dividerTheme: DividerThemeData(
         color: AppColors.borderLight,
         thickness: 1,
       ),
@@ -145,15 +170,15 @@ class AppTheme {
         fillColor: AppColors.bgMain,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.borderLight),
+          borderSide: BorderSide(color: AppColors.borderLight),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.borderLight),
+          borderSide: BorderSide(color: AppColors.borderLight),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.blue, width: 2),
+          borderSide: BorderSide(color: AppColors.blue, width: 2),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         labelStyle: GoogleFonts.inter(

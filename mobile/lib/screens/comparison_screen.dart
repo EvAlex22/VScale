@@ -135,8 +135,9 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     if (_loading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppColors.bgMain,
         body: Center(child: CircularProgressIndicator(color: AppColors.blue)),
       );
@@ -157,9 +158,9 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                       Text(
                         I18nService.t('comparison.select_prompt'),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: AppColors.textSecondary),
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: 16),
                       TextButton(
                         onPressed: () {
                           if (context.canPop()) {
@@ -170,7 +171,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                         },
                         child: Text(
                           I18nService.t('comparison.back_history'),
-                          style: const TextStyle(color: AppColors.blue, fontWeight: FontWeight.w600),
+                          style: TextStyle(color: AppColors.blue, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
@@ -220,7 +221,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                     children: [
               // Main card
               Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
+                margin: EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
                   color: AppColors.bgCard,
                   borderRadius: BorderRadius.circular(16),
@@ -228,7 +229,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.06),
                       blurRadius: 12,
-                      offset: const Offset(0, 2),
+                      offset: Offset(0, 2),
                     ),
                   ],
                 ),
@@ -237,21 +238,21 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                     // Time badge
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      padding: EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: AppColors.blueLight,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
                             I18nService.t('comparison.within'),
-                            style: const TextStyle(color: AppColors.blue, fontSize: 12),
+                            style: TextStyle(color: AppColors.blue, fontSize: 12),
                           ),
                           Text(
                             badgeText,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.blue,
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
@@ -262,7 +263,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                     ),
                     // Summary cards
                     Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(16),
                       child: Row(
                         children: [
                           _summaryCard('⚖️', wDiff, I18nService.t('comparison.weight_kg'), false),
@@ -278,14 +279,14 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                       children: [
                         Expanded(
                           child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: const BoxDecoration(
+                            padding: EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
                               border: Border(bottom: BorderSide(color: AppColors.blue, width: 2)),
                             ),
                             child: Text(
                               I18nService.t('comparison.before'),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.blue,
@@ -295,14 +296,14 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                         ),
                         Expanded(
                           child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: const BoxDecoration(
+                            padding: EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
                               border: Border(bottom: BorderSide(color: AppColors.green, width: 2)),
                             ),
                             child: Text(
                               I18nService.t('comparison.after'),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.green,
@@ -314,11 +315,11 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                     ),
                     // Metric rows by group
                     ..._buildMetricGroups(),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
                     ],
                   ),
                 ),
@@ -333,7 +334,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
   Future<void> _shareAsImage() async {
     try {
       final Uint8List? imageBytes = await _screenshotController.capture(
-        delay: const Duration(milliseconds: 100),
+        delay: Duration(milliseconds: 100),
         pixelRatio: 2.0,
       );
       if (imageBytes == null) return;
@@ -353,11 +354,11 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
 
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back_ios, size: 20),
+            icon: Icon(Icons.arrow_back_ios_new, size: 20),
             onPressed: () {
               if (context.canPop()) {
                 context.pop();
@@ -370,7 +371,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
           Expanded(
             child: Text(
               I18nService.t('comparison.title'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -379,7 +380,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
           ),
           if (_mA != null && _mB != null)
             IconButton(
-              icon: const Icon(Icons.share_outlined, size: 22),
+              icon: Icon(Icons.share_outlined, size: 22),
               onPressed: _shareAsImage,
               color: AppColors.blue,
             ),
@@ -403,10 +404,10 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
     return Expanded(
       child: Column(
         children: [
-          Text(icon, style: const TextStyle(fontSize: 20)),
-          const SizedBox(height: 4),
+          Text(icon, style: TextStyle(fontSize: 20)),
+          SizedBox(height: 4),
           Text(valStr, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color)),
-          Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+          Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -437,14 +438,14 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
 
         groupRows.add(
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     _formatVal(vb, key),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
                 ),
                 Expanded(
@@ -454,7 +455,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                       Text(
                         I18nService.t(nameKey),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                        style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                       ),
                       Text(
                         va == null || vb == null ? '—' : _formatDiff(diff, key),
@@ -467,7 +468,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                   child: Text(
                     _formatVal(va, key),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
                 ),
               ],
@@ -481,10 +482,10 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
           widgets.add(Divider(height: 1, color: AppColors.borderLight));
         }
         widgets.add(Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Text(
             I18nService.t(entry.key).toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
               color: AppColors.textMuted,

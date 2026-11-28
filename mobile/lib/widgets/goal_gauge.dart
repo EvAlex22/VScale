@@ -59,7 +59,7 @@ class GoalGauge extends StatelessWidget {
 
     return Column(
       children: [
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         // Gauge
         SizedBox(
           width: 220,
@@ -69,7 +69,7 @@ class GoalGauge extends StatelessWidget {
             children: [
               // Gauge arc
               CustomPaint(
-                size: const Size(220, 130),
+                size: Size(220, 130),
                 painter: _GaugePainter(
                   progress: _progressPercent,
                 ),
@@ -81,14 +81,14 @@ class GoalGauge extends StatelessWidget {
                   children: [
                     Text(
                       currentWeight.toStringAsFixed(1),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 32,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                         height: 1.0,
                       ),
                     ),
-                    const Text(
+                    Text(
                       'kg',
                       style: TextStyle(
                         fontSize: 13,
@@ -109,7 +109,7 @@ class GoalGauge extends StatelessWidget {
                   children: [
                     Text(
                       I18nService.t('overview.goal_start'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 8,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textMuted,
@@ -118,7 +118,7 @@ class GoalGauge extends StatelessWidget {
                     ),
                     Text(
                       startWeight.toStringAsFixed(1),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textSecondary,
@@ -136,7 +136,7 @@ class GoalGauge extends StatelessWidget {
                   children: [
                     Text(
                       I18nService.t('overview.goal_target'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 8,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textMuted,
@@ -145,7 +145,7 @@ class GoalGauge extends StatelessWidget {
                     ),
                     Text(
                       targetWeight.toStringAsFixed(1),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textSecondary,
@@ -157,7 +157,7 @@ class GoalGauge extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         // Status row
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -170,9 +170,9 @@ class GoalGauge extends StatelessWidget {
                 color: statusColor,
               ),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: _progressColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
@@ -230,13 +230,13 @@ class _GaugePainter extends CustomPainter {
       final gradient = SweepGradient(
         startAngle: startAngle,
         endAngle: startAngle + sweepAngle,
-        colors: const [
+        colors: [
           AppColors.red,
           AppColors.yellow,
           AppColors.green,
           AppColors.greenDark,
         ],
-        stops: const [0.0, 0.35, 0.65, 1.0],
+        stops: [0.0, 0.35, 0.65, 1.0],
       );
 
       final progressPaint = Paint()

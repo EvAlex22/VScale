@@ -74,7 +74,7 @@ class _HealthExportCardState extends State<HealthExportCard> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('Apple Health'),
+        title: Text('Apple Health'),
         subtitle: Text(description),
         value: linked,
         onChanged: _busy || other || profile == null ? null : _toggle,
