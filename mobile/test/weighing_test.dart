@@ -1,8 +1,19 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bioscale_mobile/services/scale_reading.dart';
 import 'package:bioscale_mobile/services/health_export.dart';
 
 void main() {
+  test('shortcut payload preserves weight and measurement time', () {
+    final payload = jsonDecode(HealthExport.shortcutInput({
+      'weight_kg': 82.35, 'measured_at': '2026-11-28T10:30:00+02:00',
+      'user_id': 7,
+    }));
+    expect(payload, {'weight_kg': 82.35, 'date': '2026-11-28T08:30:00.000Z'});
+    expect(() => HealthExport.shortcutInput({'weight_kg': 0, 'measured_at': 'invalid'}),
+        throwsFormatException);
+  });
+
   testWidgets('stable weight is saved once after eight seconds', (tester) async {
     final samples = <(double, int?)>[];
     final reading = ScaleReading((w, i) => samples.add((w, i)));

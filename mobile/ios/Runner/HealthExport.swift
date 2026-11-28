@@ -1,5 +1,6 @@
 import Flutter
 import HealthKit
+import UIKit
 
 final class HealthExport {
   private let store = HKHealthStore()
@@ -11,6 +12,35 @@ final class HealthExport {
   ]
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    // URL handoff must be available even without the HealthKit entitlement.
+    if call.method == "openShortcut" {
+      guard let input = call.arguments as? String else {
+        result(FlutterError(code: "invalid", message: nil, details: nil))
+        return
+      }
+      var components = URLComponents()
+      components.scheme = "shortcuts"
+      components.host = "run-shortcut"
+      components.queryItems = [
+        URLQueryItem(name: "name", value: "VScale Health"),
+        URLQueryItem(name: "input", value: "text"),
+        URLQueryItem(name: "text", value: input)
+      ]
+      guard let url = components.url else {
+        result(FlutterError(code: "invalid", message: nil, details: nil))
+        return
+      }
+      DispatchQueue.main.async {
+        UIApplication.shared.open(url, options: [:]) { opened in
+          if opened {
+            result(nil)
+          } else {
+            result(FlutterError(code: "shortcut", message: nil, details: nil))
+          }
+        }
+      }
+      return
+    }
     guard HKHealthStore.isHealthDataAvailable() else {
       result(FlutterError(code: "unavailable", message: "Apple Health is unavailable.", details: nil))
       return
