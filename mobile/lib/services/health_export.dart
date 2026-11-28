@@ -17,6 +17,16 @@ class HealthExport {
     return work;
   }
 
+  static Map<String, dynamic> quantities(Map<String, dynamic> row) {
+    final hasImpedance = ((row['impedance'] as num?) ?? 0) > 0;
+    return {
+      if (row['weight_kg'] != null) 'weight_kg': row['weight_kg'],
+      if (hasImpedance)
+        for (final key in ['bmi', 'body_fat_percent', 'fat_free_mass_kg'])
+          if (row[key] != null) key: row[key],
+    };
+  }
+
   static Future<void> _drain() async {
     final db = DatabaseHelper.instance;
     while (true) {
@@ -25,8 +35,7 @@ class HealthExport {
       await _channel.invokeMethod<void>('save', {
         'sync_id': "bioscale.${row['user_id']}.${row['id']}.${row['measured_ms']}",
         'measured_ms': row['measured_ms'],
-        for (final key in ['weight_kg', 'bmi', 'body_fat_percent', 'fat_free_mass_kg'])
-          if (row[key] != null) key: row[key],
+        ...quantities(row),
       });
       await db.finishHealthMeasurement(row['id'] as int);
     }

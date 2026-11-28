@@ -23,10 +23,30 @@ jobs:
         with:
           channel: stable
           flutter-version: 3.41.5
+      - name: Configure Google Sign-In
+        if: vars.GOOGLE_IOS_CLIENT_ID != ''
+        env:
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+        run: |
+          python3 - <<'PYTHON'
+          import os, plistlib, re
+          from pathlib import Path
+          client_id = os.environ["GOOGLE_IOS_CLIENT_ID"]
+          if not re.fullmatch(r"[0-9]+-[a-zA-Z0-9-]+\.apps\.googleusercontent\.com", client_id):
+              raise ValueError("Expected an iOS OAuth Client ID")
+          path = Path("mobile/ios/Runner/Info.plist")
+          info = plistlib.loads(path.read_bytes())
+          info["GIDClientID"] = client_id
+          info.setdefault("CFBundleURLTypes", []).append({
+              "CFBundleURLSchemes": [".".join(reversed(client_id.split(".")))]
+          })
+          path.write_bytes(plistlib.dumps(info))
+          PYTHON
       - name: Build for a physical iPhone
         working-directory: mobile
         run: |
           flutter pub get
+          flutter test test/weighing_test.dart
           flutter build ios --release --no-codesign
       - name: Package for signing on Windows
         run: |

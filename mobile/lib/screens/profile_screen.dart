@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
 import '../services/i18n_service.dart';
@@ -26,11 +28,78 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _activity = 'moderate';
   _ProfileMode _mode = _ProfileMode.list;
   bool _isFirstLoad = true;
+  static const _google = MethodChannel('com.bioscale/google');
+  bool _googleReady = false;
+  bool _googleBusy = true;
+  String? _email;
+  String? _pendingGoogleId;
+
+  Future<void> _restoreGoogle() async {
+    if (!Platform.isIOS) return;
+    try {
+      final ready = await _google.invokeMethod<bool>('configured') ?? false;
+      final identity = ready ? await _google.invokeMapMethod<String, String>('restore') : null;
+      if (mounted) setState(() { _googleReady = ready; _email = identity?['email']; });
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
+
+  Future<void> _accountAction() async {
+    setState(() => _googleBusy = true);
+    try {
+      if (_email != null) {
+        await _google.invokeMethod<void>('signOut');
+        if (mounted) setState(() { _email = null; _pendingGoogleId = null; });
+        return;
+      }
+      final identity = await _google.invokeMapMethod<String, String>('signIn');
+      if (!mounted || identity == null) return;
+      final id = identity['id']!;
+      final db = DatabaseHelper.instance;
+      final users = await db.getUsers();
+      if (!mounted) return;
+      setState(() => _email = identity['email']);
+      final linked = users.where((u) => u['google_id'] == id).firstOrNull;
+      if (linked != null) {
+        await db.setActiveUser(linked['id'] as int);
+        if (mounted) context.go('/');
+      } else {
+        final active = await db.getActiveUser();
+        if (!mounted) return;
+        if (active != null && active['google_id'] == null && _mode != _ProfileMode.newForm) {
+          final link = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+            title: Text(I18nService.t('google.link').replaceAll('{name}', active['name'] as String)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18nService.t('profile.new_profile'))),
+              TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18nService.t('common.save'))),
+            ],
+          ));
+          if (!mounted || link == null) return;
+          if (link) {
+            await db.updateUser(active['id'] as int, {'google_id': id});
+            await _loadUsers();
+            return;
+          }
+        }
+        _openNewForm();
+        setState(() {
+          _pendingGoogleId = id;
+          _nameController.text = identity['name'] ?? '';
+        });
+      }
+    } on PlatformException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? I18nService.t('common.error'))));
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _loadUsers();
+    _restoreGoogle();
   }
 
   Future<void> _loadUsers() async {
@@ -65,6 +134,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _clearForm() {
+    _pendingGoogleId = null;
     _nameController.clear();
     _sex = 'M';
     _ageController.text = '30';
@@ -93,7 +163,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _saveProfile() async {
     final db = DatabaseHelper.instance;
     final data = {
-      'name': _nameController.text.isEmpty ? 'Novo Membro' : _nameController.text,
+      if (_pendingGoogleId != null) 'google_id': _pendingGoogleId,
+      'name': _nameController.text.isEmpty ? I18nService.t('profile.name_placeholder') : _nameController.text,
       'sex': _sex,
       'age': int.tryParse(_ageController.text) ?? 30,
       'height_cm': double.tryParse(_heightController.text) ?? 170.0,
@@ -135,6 +206,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(),
+              if (Platform.isIOS)
+                ListTile(
+                  leading: const Icon(Icons.account_circle_outlined),
+                  title: Text(I18nService.t(_email == null ? 'google.signin' : 'google.signout')),
+                  subtitle: _email != null ? Text(_email!) : !_googleReady && !_googleBusy
+                      ? Text(I18nService.t('google.setup')) : null,
+                  onTap: _googleReady && !_googleBusy ? _accountAction : null,
+                ),
               const SizedBox(height: 16),
               if (_users.isEmpty || _mode == _ProfileMode.editForm || _mode == _ProfileMode.newForm)
                 _buildForm()

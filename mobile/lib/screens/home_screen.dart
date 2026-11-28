@@ -25,6 +25,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Map<String, dynamic>? _prevMeasurement;
   List<Map<String, dynamic>> _allMeasurements = [];
   List<Map<String, dynamic>> _goals = [];
+  double? _weekMean;
+  double? _weekDelta;
+  bool _saving = false;
   bool _loading = true;
   bool _hasSaved = false;
 
@@ -59,6 +62,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     final measurements = await db.getMeasurements(user['id'] as int, limit: 100);
+    final trend = await db.weeklyTrend(user['id'] as int);
     var goals = await db.getGoals(user['id'] as int);
 
     // Auto-create goal with ideal weight (BMI 22) if none exists
@@ -76,6 +80,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     if (mounted) {
       setState(() {
+        _weekMean = trend.current;
+        _weekDelta = trend.current != null && trend.previous != null ? trend.current! - trend.previous! : null;
         _user = user;
         _lastMeasurement = measurements.isNotEmpty ? measurements.first : null;
         _prevMeasurement = measurements.length > 1 ? measurements[1] : null;
@@ -89,17 +95,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _saveMeasurement(BleState state) async {
     if (_user == null || state.weightKg == null) return;
 
-    final userId = _user!['id'] as int;
+    final db = DatabaseHelper.instance;
     final weightKg = state.weightKg!;
-    final heightCm = (_user!['height_cm'] as num).toDouble();
-    final age = (_user!['age'] as num).toInt();
-    final sex = _user!['sex'] as String;
-    final activity = _user!['activity_level'] as String? ?? 'sedentary';
-    final waist = (_user!['waist_cm'] as num?)?.toDouble();
-    final hip = (_user!['hip_cm'] as num?)?.toDouble();
+    final measuredAt = DateTime.now();
+    var owner = _user!;
+    final recent = await db.getMeasurements(owner['id'] as int, limit: 3);
+    final weights = recent.map((m) => (m['weight_kg'] as num).toDouble()).toList()..sort();
+    if (weights.isNotEmpty) {
+      final baseline = (weights[(weights.length - 1) ~/ 2] + weights[weights.length ~/ 2]) / 2;
+      if ((weightKg - baseline).abs() >= 5) {
+        final profiles = await db.getUsers();
+        if (!mounted) return;
+        final selected = await showDialog<Map<String, dynamic>>(context: context,
+          barrierDismissible: false,
+          builder: (context) => SimpleDialog(
+            title: Text(I18nService.t('weigh.owner').replaceAll('{kg}', weightKg.toStringAsFixed(2))),
+            children: [
+              for (final profile in profiles)
+                SimpleDialogOption(onPressed: () => Navigator.pop(context, profile),
+                    child: Text(profile['name'] as String)),
+              SimpleDialogOption(onPressed: () => Navigator.pop(context),
+                  child: Text(I18nService.t('common.cancel'))),
+            ],
+          ));
+        if (selected == null) return;
+        owner = selected;
+      }
+    }
+    final userId = owner['id'] as int;
+    final heightCm = (owner['height_cm'] as num).toDouble();
+    final age = (owner['age'] as num).toInt();
+    final sex = owner['sex'] as String;
+    final activity = owner['activity_level'] as String? ?? 'sedentary';
+    final waist = (owner['waist_cm'] as num?)?.toDouble();
+    final hip = (owner['hip_cm'] as num?)?.toDouble();
     final impedance = state.impedance?.toDouble();
 
-    final metrics = getAllMetrics(
+    final metrics = impedance == null ? <String, dynamic>{'weight_kg': weightKg} : getAllMetrics(
       weightKg, heightCm, age, sex,
       impedance: impedance,
       activityLevel: activity,
@@ -109,7 +141,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final measurement = <String, dynamic>{
       'user_id': userId,
-      'measured_at': DateTime.now().toIso8601String(),
+      'measured_at': measuredAt.toIso8601String(),
       'weight_kg': metrics['weight_kg'],
       'impedance': state.impedance,
       'bmi': metrics['bmi'],
@@ -133,16 +165,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       'subcutaneous_fat_kg': metrics['subcutaneous_fat_kg'],
       'whr': metrics['whr'],
       'whtr': metrics['whtr'],
-      'source': 'ble',
+      'source': impedance == null ? 'ble_weight' : 'ble',
     };
 
-    final db = DatabaseHelper.instance;
     final newId = await db.insertMeasurement(measurement);
-    _exportPending();
+    await _exportPending();
 
     await _loadData();
 
-    if (mounted) {
+    if (mounted && _user?['id'] == userId) {
       context.push('/composition?id=$newId');
     }
   }
@@ -161,7 +192,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       next.whenData((state) {
         if (state.status == BleStatus.complete && !_hasSaved) {
           _hasSaved = true;
-          _saveMeasurement(state);
+          setState(() => _saving = true);
+          _saveMeasurement(state).whenComplete(() {
+            if (mounted) setState(() => _saving = false);
+          });
         }
         if (state.status == BleStatus.scanning) {
           _hasSaved = false;
@@ -211,6 +245,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     onTap: () => context.push(
                         '/composition?id=${_lastMeasurement!['id']}'),
                   ),
+                  if (_lastMeasurement!['health_saved'] == 1)
+                    Icon(Icons.check, color: AppColors.green, semanticLabel: I18nService.t('health.saved')),
+                  if (_weekMean != null)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(I18nService.t('trend.week').replaceAll('{kg}', _weekMean!.toStringAsFixed(1))),
+                      subtitle: _weekDelta == null ? null : Text(I18nService.t('trend.delta').replaceAll('{kg}',
+                          '${_weekDelta! > 0 ? "+" : ""}${_weekDelta!.toStringAsFixed(1)}')),
+                    ),
                 ] else ...[
                   _buildNoMeasurements(),
                 ],
@@ -272,37 +315,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ],
           ),
         ),
-        // Language flags
-        Row(
-          children: I18nService.languages.entries.map((entry) {
-            final isActive = entry.key == I18nService.currentLanguage;
-            return GestureDetector(
-              onTap: () {
-                I18nService.setLanguage(entry.key);
-                _saveLang(entry.key);
-                setState(() {});
-              },
-              child: Container(
-                margin: const EdgeInsets.only(left: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: isActive ? AppColors.blue : Colors.transparent,
-                    width: 2,
-                  ),
-                  color: isActive ? AppColors.blueLight : Colors.transparent,
-                ),
-                child: Text(
-                  entry.value['flag']!,
-                  style: TextStyle(
-                    fontSize: 18,
-                    color: isActive ? null : AppColors.textMuted,
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
+        DropdownButton<String>(
+          value: I18nService.currentLanguage,
+          items: [for (final entry in I18nService.languages.entries)
+            DropdownMenuItem(value: entry.key, child: Text(entry.value['name']!))],
+          onChanged: (lang) {
+            if (lang == null) return;
+            I18nService.setLanguage(lang);
+            _saveLang(lang);
+            setState(() {});
+          },
         ),
       ],
     );
@@ -458,7 +480,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           isDisabled = true;
           break;
         case BleStatus.stable:
-          label = I18nService.t('overview.measurement_complete')
+          label = I18nService.t('weigh.wait')
               .replaceAll('{weight}', state.weightKg?.toStringAsFixed(2) ?? '');
           bgColor = AppColors.green;
           isDisabled = true;
@@ -482,13 +504,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
-            onPressed: isDisabled
+            onPressed: isDisabled || _saving
                 ? null
                 : () {
                     _hasSaved = false;
-                    if (isComplete) {
-                      ref.read(bleServiceProvider).stopScan();
-                    }
                     ref.read(bleServiceProvider).startScan();
                   },
             style: ElevatedButton.styleFrom(

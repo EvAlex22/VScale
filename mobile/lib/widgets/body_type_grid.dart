@@ -115,7 +115,7 @@ class BodyTypeGrid extends StatelessWidget {
                         Positioned(
                           left: 4,
                           top: 0,
-                          child: _axisText('Gordura', bold: true),
+                          child: _axisText(I18nService.t('comparison.group_fat'), bold: true),
                         ),
                         Positioned(
                           left: colW * 1 - 8,

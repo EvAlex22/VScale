@@ -73,7 +73,7 @@ class _CompositionScreenState extends State<CompositionScreen>
 
     Map<String, dynamic> metrics = {};
     Map<String, ClassificationResult> cls = {};
-    if (m != null) {
+    if (m != null && m['source'] != 'ble_weight') {
       metrics = getAllMetrics(
         (m['weight_kg'] as num).toDouble(),
         (user['height_cm'] as num).toDouble(),
@@ -155,6 +155,9 @@ class _CompositionScreenState extends State<CompositionScreen>
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: _buildHeader(),
             ),
+            if (_measurement!['source'] == 'ble_weight')
+              WeightHeroCard(weightKg: (_measurement!['weight_kg'] as num).toDouble())
+            else ...[
             _buildTabBar(),
             const SizedBox(height: 12),
             Expanded(
@@ -166,6 +169,7 @@ class _CompositionScreenState extends State<CompositionScreen>
                 ],
               ),
             ),
+            ],
           ],
         ),
       ),
@@ -417,7 +421,9 @@ class _CompositionScreenState extends State<CompositionScreen>
             ],
           ),
         ),
-        if (_measurement != null)
+        if (_measurement?['health_saved'] == 1)
+          Icon(Icons.check, color: AppColors.green, semanticLabel: I18nService.t('health.saved')),
+        if (_measurement != null && _measurement!['source'] != 'ble_weight')
           IconButton(
             icon: const Icon(Icons.share_outlined, size: 22),
             onPressed: _shareAsImage,

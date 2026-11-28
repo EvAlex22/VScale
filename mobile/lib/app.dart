@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'services/i18n_service.dart';
 import 'package:go_router/go_router.dart';
 import 'theme/app_theme.dart';
 import 'screens/home_screen.dart';
@@ -42,11 +44,17 @@ class BioScaleApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
+    return ValueListenableBuilder<String>(
+      valueListenable: I18nService.language,
+      builder: (_, language, __) => MaterialApp.router(
+      locale: Locale(language),
+      supportedLocales: I18nService.languages.keys.map((code) => Locale(code)),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       title: 'BioScale',
       theme: AppTheme.lightTheme,
       routerConfig: _router,
       debugShowCheckedModeBanner: false,
+      ),
     );
   }
 }

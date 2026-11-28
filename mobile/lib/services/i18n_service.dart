@@ -1,11 +1,15 @@
 import 'dart:convert';
+import 'dart:ui' show PlatformDispatcher;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class I18nService {
-  static String _currentLang = 'pt';
+  static final language = ValueNotifier('pt');
   static Map<String, Map<String, String>> _translations = {};
 
   static const languages = {
+    'ru': {'flag': '🇷🇺', 'name': 'Русский'},
+    'he': {'flag': '🇮🇱', 'name': 'עברית'},
     'pt': {'flag': '\u{1F1E7}\u{1F1F7}', 'name': 'Portugu\u00EAs'},
     'en': {'flag': '\u{1F1FA}\u{1F1F8}', 'name': 'English'},
     'es': {'flag': '\u{1F1EA}\u{1F1F8}', 'name': 'Espa\u00F1ol'},
@@ -13,6 +17,8 @@ class I18nService {
   };
 
   static Future<void> init() async {
+    final systemLanguage = PlatformDispatcher.instance.locale.languageCode;
+    if (languages.containsKey(systemLanguage)) setLanguage(systemLanguage);
     for (final lang in languages.keys) {
       final jsonStr = await rootBundle.loadString('assets/i18n/$lang.json');
       final Map<String, dynamic> data = json.decode(jsonStr);
@@ -20,16 +26,16 @@ class I18nService {
     }
   }
 
-  static String get currentLanguage => _currentLang;
+  static String get currentLanguage => language.value;
 
   static void setLanguage(String lang) {
     if (languages.containsKey(lang)) {
-      _currentLang = lang;
+      language.value = lang;
     }
   }
 
   static String t(String key) {
-    return _translations[_currentLang]?[key]
+    return _translations[language.value]?[key]
         ?? _translations['pt']?[key]
         ?? key;
   }

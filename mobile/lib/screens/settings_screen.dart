@@ -57,8 +57,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               // Language
               _sectionLabel(I18nService.t('settings.language')),
               _buildCard([
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
                   children: I18nService.languages.entries.map((entry) {
                     final isActive = entry.key == I18nService.currentLanguage;
                     return GestureDetector(

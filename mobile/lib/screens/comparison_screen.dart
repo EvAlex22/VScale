@@ -102,7 +102,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
     Map<String, ClassificationResult> classA = {};
     Map<String, ClassificationResult> classB = {};
 
-    try {
+    if (mA['source'] != 'ble_weight') try {
       final metricsA = getAllMetrics(
         (mA['weight_kg'] as num).toDouble(), height, age, sex,
         impedance: (mA['impedance'] as num?)?.toDouble(),
@@ -113,7 +113,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
       debugPrint('ComparisonScreen: metrics A error: $e');
     }
 
-    try {
+    if (mB['source'] != 'ble_weight') try {
       final metricsB = getAllMetrics(
         (mB['weight_kg'] as num).toDouble(), height, age, sex,
         impedance: (mB['impedance'] as num?)?.toDouble(),
@@ -265,9 +265,11 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                       padding: const EdgeInsets.all(16),
                       child: Row(
                         children: [
-                          _summaryCard('⚖️', wDiff, 'PESO (KG)', false),
-                          _summaryCard('📊', bmiDiff, 'IMC', false),
-                          _summaryCard('⚡', bfDiff, 'FAT %', false),
+                          _summaryCard('⚖️', wDiff, I18nService.t('comparison.weight_kg'), false),
+                          if (_classA.containsKey('bmi') && _classB.containsKey('bmi'))
+                            _summaryCard('📊', bmiDiff, I18nService.t('comparison.bmi'), false),
+                          if (_classA.containsKey('body_fat') && _classB.containsKey('body_fat'))
+                            _summaryCard('⚡', bfDiff, I18nService.t('comparison.body_fat'), false),
                         ],
                       ),
                     ),
@@ -455,7 +457,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                         style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
                       ),
                       Text(
-                        _formatDiff(diff, key),
+                        va == null || vb == null ? '—' : _formatDiff(diff, key),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: dc),
                       ),
                     ],

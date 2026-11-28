@@ -7,6 +7,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'ble_broadcast_decoder.dart';
 import 'ble_constants.dart';
 import 'ble_protocol_decoder.dart';
+import 'scale_reading.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // State
@@ -72,6 +73,12 @@ class BleService {
   List<StreamSubscription<List<int>>>? _charSubscriptions;
 
   BluetoothDevice? _connectedDevice;
+  String? _deviceId;
+  late final _reading = ScaleReading((weight, impedance) {
+    _emit(BleState(status: BleStatus.complete, weightKg: weight,
+        impedance: impedance, isStable: true, isFinalBia: impedance != null,
+        deviceName: _currentState.deviceName));
+  });
   BleState _currentState = const BleState();
 
   // ── Public API ─────────────────────────────────────────────────────────
@@ -79,6 +86,7 @@ class BleService {
   /// Start scanning for compatible Chipsea / OKOK scales.
   Future<void> startScan() async {
     try {
+      await stopScan();
       // Check adapter state
       final adapterState = await FlutterBluePlus.adapterState.first;
       if (adapterState != BluetoothAdapterState.on) {
@@ -96,7 +104,7 @@ class BleService {
 
       // Listen to scan results
       _scanSubscription?.cancel();
-      _scanSubscription = FlutterBluePlus.scanResults.listen(
+      _scanSubscription = FlutterBluePlus.onScanResults.listen(
         _onScanResults,
         onError: (Object error) {
           debugPrint('BleService scan error: $error');
@@ -110,6 +118,7 @@ class BleService {
       // Begin scanning
       await FlutterBluePlus.startScan(
         timeout: const Duration(seconds: 30),
+        continuousUpdates: true,
       );
     } catch (e) {
       _emit(BleState(
@@ -122,14 +131,17 @@ class BleService {
   /// Stop scanning and disconnect any connected device.
   Future<void> stopScan() async {
     await FlutterBluePlus.stopScan();
-    _scanSubscription?.cancel();
+    await _scanSubscription?.cancel();
     _scanSubscription = null;
     await _disconnect();
+    _reading.reset();
+    _deviceId = null;
     _emit(const BleState(status: BleStatus.idle));
   }
 
   /// Release all resources.
   void dispose() {
+    _reading.reset();
     _scanSubscription?.cancel();
     _connectionSubscription?.cancel();
     _cancelCharSubscriptions();
@@ -140,7 +152,10 @@ class BleService {
   // ── Scan handling ──────────────────────────────────────────────────────
 
   void _onScanResults(List<ScanResult> results) {
-    for (final result in results) {
+    if (_currentState.status == BleStatus.complete) return;
+    for (final result in results.reversed) {
+      final id = result.device.remoteId.str;
+      if (_deviceId != null && _deviceId != id) continue;
       // 1) Try manufacturer data broadcast decoding (OKOK)
       final mfData = result.advertisementData.manufacturerData;
       for (final entry in mfData.entries) {
@@ -149,6 +164,7 @@ class BleService {
         final broadcast =
             BleBroadcastDecoder.decodeOkokBroadcast(companyId, bytes);
         if (broadcast != null) {
+          _deviceId = id;
           _handleBroadcast(broadcast, result.device);
           return;
         }
@@ -156,7 +172,8 @@ class BleService {
 
       // 2) Check device name for GATT connection
       final name = result.advertisementData.advName;
-      if (name.isNotEmpty && _matchesPrefix(name)) {
+      if (_deviceId == null && name.isNotEmpty && _matchesPrefix(name)) {
+        _deviceId = id;
         _onDeviceFound(result.device, name);
         return;
       }
@@ -172,7 +189,7 @@ class BleService {
   void _handleBroadcast(BroadcastResult broadcast, BluetoothDevice device) {
     final deviceName = device.advName.isNotEmpty ? device.advName : 'Unknown';
 
-    _emit(BleState(
+    _observe(BleState(
       status: broadcast.isFinalBia ? BleStatus.complete : BleStatus.measuring,
       weightKg: broadcast.weightKg,
       impedance:
@@ -190,7 +207,7 @@ class BleService {
 
     // Stop scanning before connecting
     await FlutterBluePlus.stopScan();
-    _scanSubscription?.cancel();
+    await _scanSubscription?.cancel();
     _scanSubscription = null;
 
     try {
@@ -233,7 +250,7 @@ class BleService {
                 final data = Uint8List.fromList(value);
                 final result = BleProtocolDecoder.decodeChipseaV1(data);
                 if (result != null) {
-                  _emit(BleState(
+                  _observe(BleState(
                     status: BleStatus.complete,
                     weightKg: result.weightKg,
                     impedance: result.impedance,
@@ -260,7 +277,7 @@ class BleService {
                 final result =
                     BleProtocolDecoder.decodeChipseaV2Weight(data);
                 if (result != null) {
-                  _emit(BleState(
+                  _observe(BleState(
                     status:
                         result.isStable ? BleStatus.stable : BleStatus.measuring,
                     weightKg: result.weightKg,
@@ -281,7 +298,7 @@ class BleService {
                 final result =
                     BleProtocolDecoder.decodeChipseaV2Bia(data);
                 if (result != null) {
-                  _emit(BleState(
+                  _observe(BleState(
                     status: BleStatus.complete,
                     weightKg: result.weightKg,
                     impedance: result.impedance,
@@ -299,6 +316,14 @@ class BleService {
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────
+
+  void _observe(BleState state) {
+    if (_currentState.status == BleStatus.complete || _deviceId == null) return;
+    final weight = state.weightKg;
+    if (weight == null || weight <= 0) return;
+    _emit(state.copyWith(status: state.isStable ? BleStatus.stable : BleStatus.measuring));
+    _reading.receive(weight, stable: state.isStable, impedance: state.impedance);
+  }
 
   void _emit(BleState state) {
     _currentState = state;

@@ -26,9 +26,10 @@ class DatabaseHelper {
     final path = join(dbPath, fileName);
     return openDatabase(
       path,
-      version: 2,
+      version: 3,
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await _createHealthTables(db);
+        if (oldVersion < 3) await _addTracking(db);
       },
       onCreate: _createDB,
     );
@@ -129,6 +130,8 @@ class DatabaseHelper {
 
     await _createHealthTables(db);
 
+    await _addTracking(db);
+
     // Indexes for common queries
     await db.execute(
         'CREATE INDEX idx_measurements_user ON measurements (user_id)');
@@ -142,6 +145,26 @@ class DatabaseHelper {
   Future<void> _createHealthTables(Database db) async {
     await db.execute('CREATE TABLE health_profile (slot INTEGER PRIMARY KEY CHECK(slot = 1), user_id INTEGER NOT NULL)');
     await db.execute('CREATE TABLE health_pending (measurement_id INTEGER PRIMARY KEY, measured_ms INTEGER NOT NULL)');
+  }
+
+  Future<void> _addTracking(Database db) async {
+    await db.execute('ALTER TABLE measurements ADD COLUMN health_saved INTEGER NOT NULL DEFAULT 0');
+    await db.execute('ALTER TABLE users ADD COLUMN google_id TEXT');
+    await db.execute('CREATE UNIQUE INDEX idx_users_google ON users(google_id)');
+  }
+
+  Future<({double? current, double? previous})> weeklyTrend(int userId) async {
+    final db = await database;
+    final now = DateTime.now();
+    String boundary(int days) => DateTime(now.year, now.month, now.day + days).toIso8601String().substring(0, 10);
+    final rows = await db.rawQuery('''
+      SELECT AVG(CASE WHEN day >= ? THEN kg END) AS current,
+             AVG(CASE WHEN day < ? THEN kg END) AS previous
+      FROM (SELECT substr(measured_at, 1, 10) AS day, AVG(weight_kg) AS kg
+            FROM measurements WHERE user_id = ? AND measured_at >= ? AND measured_at < ?
+            GROUP BY day)
+    ''', [boundary(-6), boundary(-6), userId, boundary(-13), boundary(1)]);
+    return (current: rows.first['current'] as double?, previous: rows.first['previous'] as double?);
   }
 
   Future<int?> healthProfileId() async {
@@ -175,7 +198,10 @@ class DatabaseHelper {
 
   Future<void> finishHealthMeasurement(int id) async {
     final db = await database;
-    await db.delete('health_pending', where: 'measurement_id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.update('measurements', {'health_saved': 1}, where: 'id = ?', whereArgs: [id]);
+      await txn.delete('health_pending', where: 'measurement_id = ?', whereArgs: [id]);
+    });
   }
 
   // ── User CRUD ──────────────────────────────────────────────────────────

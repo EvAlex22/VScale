@@ -570,6 +570,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     : null,
               ),
             ],
+            if (m['health_saved'] == 1)
+              Icon(Icons.check, size: 16, color: AppColors.green, semanticLabel: I18nService.t('health.saved')),
             // Date/time
             SizedBox(
               width: 55,
