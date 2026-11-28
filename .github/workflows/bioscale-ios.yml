@@ -1,0 +1,43 @@
+name: Build BioScale for iPhone
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/bioscale-ios.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: Get BioScale 1.1.2
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.5
+      - name: Build for a physical iPhone
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign
+      - name: Package for signing on Windows
+        run: |
+          mkdir Payload
+          ditto mobile/build/ios/iphoneos/Runner.app Payload/Runner.app
+          test -x Payload/Runner.app/Runner
+          /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' Payload/Runner.app/Info.plist
+          ditto -c -k --norsrc --keepParent Payload BioScale.ipa
+          unzip -tq BioScale.ipa
+      - name: Save IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: BioScale-iPhone
+          path: BioScale.ipa
+          if-no-files-found: error
