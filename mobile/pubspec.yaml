@@ -1,7 +1,7 @@
 name: bioscale_mobile
 description: "BioScale - Body Composition Analysis via BLE Smart Scales"
 publish_to: 'none'
-version: 1.3.0+6
+version: 1.3.1+7
 
 environment:
   sdk: ^3.11.3
@@ -17,6 +17,7 @@ dependencies:
   fl_chart: ^0.70.0
   flutter_riverpod: ^2.6.0
   go_router: ^14.0.0
+  google_sign_in: ^6.3.0
   google_fonts: ^6.2.0
   share_plus: ^10.0.0
   screenshot: ^3.0.0
