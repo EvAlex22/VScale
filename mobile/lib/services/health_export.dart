@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import '../database/database_helper.dart';
 
@@ -8,6 +9,20 @@ class HealthExport {
 
   static Future<bool> authorize() async =>
       await _channel.invokeMethod<bool>('authorize') ?? false;
+
+  // The Shortcuts app writes to Health using its own permissions. Do not
+  // treat launching a shortcut as evidence that a sample was written.
+  static String shortcutInput(Map<String, dynamic> row) {
+    final weight = row['weight_kg'];
+    final date = DateTime.tryParse(row['measured_at']?.toString() ?? '');
+    if (weight is! num || !weight.isFinite || weight <= 0 || date == null) {
+      throw const FormatException('Invalid weight or measurement date');
+    }
+    return jsonEncode({'weight_kg': weight, 'date': date.toUtc().toIso8601String()});
+  }
+
+  static Future<void> openShortcut(Map<String, dynamic> row) =>
+      _channel.invokeMethod<void>('openShortcut', shortcutInput(row));
 
   // Serialize drains so a new weighing during an export is also picked up.
   static Future<void> sync() {

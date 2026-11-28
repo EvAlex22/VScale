@@ -63,6 +63,49 @@ class _HealthExportCardState extends State<HealthExportCard> {
     }
   }
 
+  Future<void> _shortcut() async {
+    if (_busy) return;
+    setState(() { _busy = true; _status = null; });
+    try {
+      final profile = await _db.getActiveUser();
+      if (profile == null || !mounted) return;
+      final rows = await _db.getMeasurements(profile['id'] as int, limit: 1);
+      if (!mounted) return;
+      if (rows.isEmpty) {
+        setState(() => _status = I18nService.t('health.shortcut_empty'));
+        return;
+      }
+      final row = rows.first;
+      if (row['health_saved'] == 1) {
+        setState(() => _status = I18nService.t('health.shortcut_already'));
+        return;
+      }
+      final date = DateTime.tryParse(row['measured_at']?.toString() ?? '');
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(I18nService.t('health.shortcut')),
+          content: Text(
+            "${profile['name']} · ${row['weight_kg']} kg\n"
+            "${date == null ? '' : MaterialLocalizations.of(ctx).formatFullDate(date.toLocal())} "
+            "${date == null ? '' : MaterialLocalizations.of(ctx).formatTimeOfDay(TimeOfDay.fromDateTime(date.toLocal()))}\n\n"
+            "${I18nService.t('health.shortcut_confirm')}"),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18nService.t('common.cancel'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18nService.t('health.shortcut_open'))),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      await HealthExport.openShortcut(row);
+      if (mounted) setState(() => _status = I18nService.t('health.shortcut_check'));
+    } catch (_) {
+      if (mounted) setState(() => _status = I18nService.t('health.shortcut_error'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = _profile;
@@ -81,6 +124,13 @@ class _HealthExportCardState extends State<HealthExportCard> {
       ),
       if (linked)
         TextButton(onPressed: _busy ? null : _retry, child: Text(I18nService.t('health.retry'))),
+      const Divider(),
+      Text(I18nService.t('health.shortcut_hint')),
+      TextButton.icon(
+        onPressed: _busy || other || profile == null ? null : _shortcut,
+        icon: const Icon(Icons.shortcut),
+        label: Text(I18nService.t('health.shortcut')),
+      ),
       if (_status != null) Text(_status!),
     ]);
   }

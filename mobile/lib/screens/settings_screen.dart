@@ -216,7 +216,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionLabel(I18nService.t('settings.about')),
               _buildCard([
                 Text(
-                  'VScale v1.4.0',
+                  'VScale v1.4.1',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
