@@ -26,7 +26,10 @@ class DatabaseHelper {
     final path = join(dbPath, fileName);
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
+      onUpgrade: (db, oldVersion, _) async {
+        if (oldVersion < 2) await _createHealthTables(db);
+      },
       onCreate: _createDB,
     );
   }
@@ -124,6 +127,8 @@ class DatabaseHelper {
       )
     ''');
 
+    await _createHealthTables(db);
+
     // Indexes for common queries
     await db.execute(
         'CREATE INDEX idx_measurements_user ON measurements (user_id)');
@@ -132,6 +137,45 @@ class DatabaseHelper {
     await db.execute('CREATE INDEX idx_goals_user ON goals (user_id)');
     await db.execute(
         'CREATE INDEX idx_fasting_user ON fasting_sessions (user_id)');
+  }
+
+  Future<void> _createHealthTables(Database db) async {
+    await db.execute('CREATE TABLE health_profile (slot INTEGER PRIMARY KEY CHECK(slot = 1), user_id INTEGER NOT NULL)');
+    await db.execute('CREATE TABLE health_pending (measurement_id INTEGER PRIMARY KEY, measured_ms INTEGER NOT NULL)');
+  }
+
+  Future<int?> healthProfileId() async {
+    final db = await database;
+    final rows = await db.query('health_profile');
+    return rows.isEmpty ? null : rows.first['user_id'] as int;
+  }
+
+  Future<void> setHealthProfile(int userId, bool enabled) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      if (enabled) {
+        await txn.insert('health_profile', {'slot': 1, 'user_id': userId});
+      } else {
+        final removed = await txn.delete('health_profile', where: 'user_id = ?', whereArgs: [userId]);
+        if (removed > 0) await txn.delete('health_pending');
+      }
+    });
+  }
+
+  Future<Map<String, dynamic>?> nextHealthMeasurement() async {
+    final db = await database;
+    final rows = await db.rawQuery('''
+      SELECT m.*, p.measured_ms FROM health_pending p
+      JOIN measurements m ON m.id = p.measurement_id
+      JOIN health_profile h ON h.user_id = m.user_id
+      ORDER BY p.measurement_id LIMIT 1
+    ''');
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  Future<void> finishHealthMeasurement(int id) async {
+    final db = await database;
+    await db.delete('health_pending', where: 'measurement_id = ?', whereArgs: [id]);
   }
 
   // ── User CRUD ──────────────────────────────────────────────────────────
@@ -182,7 +226,15 @@ class DatabaseHelper {
 
   Future<int> insertMeasurement(Map<String, dynamic> m) async {
     final db = await database;
-    return db.insert('measurements', m);
+    return db.transaction((txn) async {
+      final id = await txn.insert('measurements', m);
+      final measuredAt = DateTime.tryParse(m['measured_at']?.toString() ?? '') ?? DateTime.now();
+      await txn.rawInsert('''
+        INSERT INTO health_pending (measurement_id, measured_ms)
+        SELECT ?, ? FROM health_profile WHERE user_id = ?
+      ''', [id, measuredAt.millisecondsSinceEpoch, m['user_id']]);
+      return id;
+    });
   }
 
   Future<List<Map<String, dynamic>>> getMeasurements(
@@ -212,7 +264,10 @@ class DatabaseHelper {
 
   Future<void> deleteMeasurement(int id) async {
     final db = await database;
-    await db.delete('measurements', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.delete('health_pending', where: 'measurement_id = ?', whereArgs: [id]);
+      await txn.delete('measurements', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   // ── Goal CRUD ──────────────────────────────────────────────────────────
@@ -276,17 +331,18 @@ class DatabaseHelper {
   /// Delete all measurements for a user.
   Future<void> clearHistory(int userId) async {
     final db = await database;
-    await db.delete(
-      'measurements',
-      where: 'user_id = ?',
-      whereArgs: [userId],
-    );
+    await db.transaction((txn) async {
+      await txn.rawDelete('DELETE FROM health_pending WHERE measurement_id IN (SELECT id FROM measurements WHERE user_id = ?)', [userId]);
+      await txn.delete('measurements', where: 'user_id = ?', whereArgs: [userId]);
+    });
   }
 
   /// Drop and recreate all tables (factory reset).
   Future<void> deleteAllData() async {
     final db = await database;
     await db.transaction((txn) async {
+      await txn.delete('health_pending');
+      await txn.delete('health_profile');
       await txn.delete('fasting_sessions');
       await txn.delete('goals');
       await txn.delete('measurements');

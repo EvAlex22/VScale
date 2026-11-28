@@ -1,4 +1,10 @@
 {
+  "health.profile": "Enregistrer les nouvelles pesées de {name} dans Santé sur cet iPhone.",
+  "health.other": "Un autre profil est associé. Désactivez Apple Santé dans ce profil pour changer.",
+  "health.retry": "Réessayer les envois en attente",
+  "health.done": "Aucune mesure en attente.",
+  "health.permission": "Autorisez BioScale à écrire des données dans Santé.",
+  "health.pending": "Envoi vers Santé en attente. Réessayez dans les réglages.",
   "common.save": "Enregistrer",
   "common.cancel": "Annuler",
   "common.delete": "Supprimer",

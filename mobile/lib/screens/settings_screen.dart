@@ -1,3 +1,5 @@
+import 'dart:io';
+import '../widgets/health_export_card.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -101,6 +103,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ]),
               const SizedBox(height: 20),
 
+              if (Platform.isIOS) ...[
+                _buildCard([const HealthExportCard()]),
+                const SizedBox(height: 20),
+              ],
+
               // Data Management
               _sectionLabel(I18nService.t('settings.manage_data')),
               _buildCard([
@@ -152,7 +159,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionLabel(I18nService.t('settings.about')),
               _buildCard([
                 const Text(
-                  'BioScale v1.0.0',
+                  'BioScale v1.2.0',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,

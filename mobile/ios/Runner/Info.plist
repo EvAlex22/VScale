@@ -16,6 +16,8 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>BioScale</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Save weight, BMI, body fat percentage and lean body mass from your selected BioScale profile to Apple Health.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>BioScale uses Bluetooth to connect to your smart scale and read body composition data.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>

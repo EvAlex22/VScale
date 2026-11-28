@@ -1,4 +1,10 @@
 {
+  "health.profile": "Save new weigh-ins for {name} to Health on this iPhone.",
+  "health.other": "Another profile is linked. Turn off Apple Health in that profile to switch.",
+  "health.retry": "Retry pending measurements",
+  "health.done": "No measurements are waiting to be sent.",
+  "health.permission": "Allow BioScale to write data in Apple Health.",
+  "health.pending": "Apple Health export is pending. Retry in Settings.",
   "common.save": "Save",
   "common.cancel": "Cancel",
   "common.delete": "Delete",

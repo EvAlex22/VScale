@@ -1,3 +1,5 @@
+import '../services/health_export.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +32,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void initState() {
     super.initState();
     _loadData();
+    _exportPending();
+  }
+
+  Future<void> _exportPending() async {
+    try {
+      await HealthExport.sync();
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(I18nService.t('health.pending'))),
+        );
+      }
+    }
   }
 
   Future<void> _loadData() async {
@@ -123,6 +138,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final db = DatabaseHelper.instance;
     final newId = await db.insertMeasurement(measurement);
+    _exportPending();
 
     await _loadData();
 
