@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter/services.dart';
 import '../widgets/health_export_card.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -18,8 +18,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   String? _message;
   bool _isSuccess = false;
-  final _google = GoogleSignIn();
-  GoogleSignInAccount? _account;
+  static const _google = MethodChannel('com.bioscale/google');
+  Map<String, String>? _account;
   bool _googleBusy = false;
 
   @override
@@ -30,7 +30,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _restoreGoogle() async {
     try {
-      final account = await _google.signInSilently();
+      final account = await _google.invokeMapMethod<String, String>('restore');
       if (mounted) setState(() => _account = account);
     } catch (_) { /* Interactive sign-in remains available. */ }
   }
@@ -40,10 +40,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _googleBusy = true);
     try {
       if (_account == null) {
-        final account = await _google.signIn();
+        final account = await _google.invokeMapMethod<String, String>('signIn');
         if (mounted) setState(() => _account = account);
       } else {
-        await _google.signOut();
+        await _google.invokeMethod<void>('signOut');
         if (mounted) setState(() => _account = null);
       }
     } catch (_) {
@@ -154,7 +154,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (Platform.isIOS) ...[
                 _sectionLabel(I18nService.t('appearance.google')),
                 _buildCard([
-                  if (_account != null) Text(_account!.email),
+                  if (_account != null) Text(_account!['email'] ?? ''),
                   if (_googleBusy)
                     LinearProgressIndicator()
                   else
