@@ -29,15 +29,25 @@ class HealthExport {
 
   static Future<void> _drain() async {
     final db = DatabaseHelper.instance;
+    var afterId = 0;
+    PlatformException? denied;
     while (true) {
-      final row = await db.nextHealthMeasurement();
-      if (row == null) return;
-      await _channel.invokeMethod<void>('save', {
-        'sync_id': "bioscale.${row['user_id']}.${row['id']}.${row['measured_ms']}",
-        'measured_ms': row['measured_ms'],
-        ...quantities(row),
-      });
-      await db.finishHealthMeasurement(row['id'] as int);
+      final row = await db.nextHealthMeasurement(afterId);
+      if (row == null) break;
+      afterId = row['id'] as int;
+      try {
+        await _channel.invokeMethod<void>('save', {
+          'sync_id': "bioscale.${row['user_id']}.${row['id']}.${row['measured_ms']}",
+          'measured_ms': row['measured_ms'],
+          ...quantities(row),
+        });
+        await db.finishHealthMeasurement(afterId);
+      } on PlatformException catch (error) {
+        if (error.code != 'denied') rethrow;
+        // A weight-only row may be denied while later fat samples are allowed.
+        denied = error;
+      }
     }
+    if (denied != null) throw denied;
   }
 }

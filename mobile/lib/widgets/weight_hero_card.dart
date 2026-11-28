@@ -66,9 +66,9 @@ class WeightHeroCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Text(
-                      'kg',
-                      style: TextStyle(
+                    Text(
+                      I18nService.t('common.kg'),
+                      style: const TextStyle(
                         fontSize: 16,
                         color: AppColors.textMuted,
                       ),

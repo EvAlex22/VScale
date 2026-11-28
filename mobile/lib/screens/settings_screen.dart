@@ -159,7 +159,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionLabel(I18nService.t('settings.about')),
               _buildCard([
                 const Text(
-                  'BioScale v1.2.0',
+                  'BioScale v1.3.0',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,

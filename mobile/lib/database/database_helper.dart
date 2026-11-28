@@ -185,14 +185,14 @@ class DatabaseHelper {
     });
   }
 
-  Future<Map<String, dynamic>?> nextHealthMeasurement() async {
+  Future<Map<String, dynamic>?> nextHealthMeasurement(int afterId) async {
     final db = await database;
     final rows = await db.rawQuery('''
       SELECT m.*, p.measured_ms FROM health_pending p
       JOIN measurements m ON m.id = p.measurement_id
       JOIN health_profile h ON h.user_id = m.user_id
-      ORDER BY p.measurement_id LIMIT 1
-    ''');
+      WHERE p.measurement_id > ? ORDER BY p.measurement_id LIMIT 1
+    ''', [afterId]);
     return rows.isEmpty ? null : rows.first;
   }
 

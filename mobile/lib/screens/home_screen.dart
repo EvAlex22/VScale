@@ -315,7 +315,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ],
           ),
         ),
-        DropdownButton<String>(
+        _languagePicker(),
+      ],
+    );
+  }
+
+  Widget _languagePicker() => DropdownButton<String>(
           value: I18nService.currentLanguage,
           items: [for (final entry in I18nService.languages.entries)
             DropdownMenuItem(value: entry.key, child: Text(entry.value['name']!))],
@@ -325,10 +330,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _saveLang(lang);
             setState(() {});
           },
-        ),
-      ],
-    );
-  }
+        );
 
   Future<void> _saveLang(String lang) async {
     if (_user != null) {
@@ -355,6 +357,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     height: 120,
                   ),
                 ),
+                _languagePicker(),
                 const SizedBox(height: 24),
                 const Text(
                   'BioScale',
