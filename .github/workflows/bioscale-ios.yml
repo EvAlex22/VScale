@@ -39,7 +39,7 @@ jobs:
             codesign --force --sign - "$framework"
           done
           codesign --force --sign - --entitlements mobile/ios/Runner/Runner.entitlements Payload/Runner.app
-          codesign -d --entitlements - Payload/Runner.app > "$RUNNER_TEMP/health-entitlements.plist"
+          codesign -d --entitlements - --xml Payload/Runner.app > "$RUNNER_TEMP/health-entitlements.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$RUNNER_TEMP/health-entitlements.plist")" = true
           ditto -c -k --norsrc --keepParent Payload BioScale.ipa
           unzip -tq BioScale.ipa
