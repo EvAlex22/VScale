@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../widgets/health_export_card.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +18,40 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   String? _message;
   bool _isSuccess = false;
+  final _google = GoogleSignIn();
+  GoogleSignInAccount? _account;
+  bool _googleBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.isIOS) _restoreGoogle();
+  }
+
+  Future<void> _restoreGoogle() async {
+    try {
+      final account = await _google.signInSilently();
+      if (mounted) setState(() => _account = account);
+    } catch (_) { /* Interactive sign-in remains available. */ }
+  }
+
+  Future<void> _toggleGoogle() async {
+    if (_googleBusy) return;
+    setState(() => _googleBusy = true);
+    try {
+      if (_account == null) {
+        final account = await _google.signIn();
+        if (mounted) setState(() => _account = account);
+      } else {
+        await _google.signOut();
+        if (mounted) setState(() => _account = null);
+      }
+    } catch (_) {
+      if (mounted) _showMessage('Google sign-in failed. Please try again.', false);
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +139,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 20),
 
               if (Platform.isIOS) ...[
+                _sectionLabel('Google account'),
+                _buildCard([
+                  if (_account != null) Text(_account!.email),
+                  if (_googleBusy)
+                    const LinearProgressIndicator()
+                  else
+                    _actionButton(_account == null ? 'Sign in with Google' : 'Sign out', Icons.account_circle_outlined, _toggleGoogle),
+                ]),
+                const SizedBox(height: 20),
                 _buildCard([const HealthExportCard()]),
                 const SizedBox(height: 20),
               ],
@@ -159,7 +203,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionLabel(I18nService.t('settings.about')),
               _buildCard([
                 const Text(
-                  'BioScale v1.3.0',
+                  'BioScale v1.3.1',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
