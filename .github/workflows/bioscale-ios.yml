@@ -1,4 +1,4 @@
-name: Build BioScale for iPhone
+name: Build VScale for iPhone
 on:
   workflow_dispatch:
   push:
@@ -14,7 +14,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 40
     steps:
-      - name: Get BioScale
+      - name: Get VScale
         uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -46,12 +46,21 @@ jobs:
         working-directory: mobile
         run: |
           flutter pub get
-          flutter test test/weighing_test.dart
-          flutter build ios --release --no-codesign
+          flutter test test/weighing_test.dart test/appearance_test.dart
+          # Configure Flutter and CocoaPods, then build the unsigned device target directly.
+          # This avoids Flutter's post-build provisioning-profile check for the
+          # deliberately unsigned artifact. TestFlight needs a separate signed archive.
+          flutter build ios --release --no-codesign --config-only
+          cd ios
+          pod install
+          xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/vscale-ios" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: Package for signing on Windows
         run: |
           mkdir Payload
-          ditto mobile/build/ios/iphoneos/Runner.app Payload/Runner.app
+          ditto "$RUNNER_TEMP/vscale-ios/Build/Products/Release-iphoneos/Runner.app" Payload/Runner.app
           test -x Payload/Runner.app/Runner
           /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' Payload/Runner.app/Info.plist
           # Let the Windows installer discover the required entitlement before re-signing.
@@ -61,11 +70,11 @@ jobs:
           codesign --force --sign - --entitlements mobile/ios/Runner/Runner.entitlements Payload/Runner.app
           codesign -d --entitlements - --xml Payload/Runner.app > "$RUNNER_TEMP/health-entitlements.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$RUNNER_TEMP/health-entitlements.plist")" = true
-          ditto -c -k --norsrc --keepParent Payload BioScale.ipa
-          unzip -tq BioScale.ipa
+          ditto -c -k --norsrc --keepParent Payload VScale.ipa
+          unzip -tq VScale.ipa
       - name: Save IPA
         uses: actions/upload-artifact@v4
         with:
-          name: BioScale-iPhone
-          path: BioScale.ipa
+          name: VScale-iPhone
+          path: VScale.ipa
           if-no-files-found: error

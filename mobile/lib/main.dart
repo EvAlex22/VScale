@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'services/i18n_service.dart';
 import 'database/database_helper.dart';
 import 'app.dart';
+import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await I18nService.init();
+  await AppTheme.restoreMode();
 
   // Restore saved language from active user profile
   final user = await DatabaseHelper.instance.getActiveUser();
@@ -14,5 +16,5 @@ void main() async {
     I18nService.setLanguage(user['language'] as String);
   }
 
-  runApp(const ProviderScope(child: BioScaleApp()));
+  runApp(const ProviderScope(child: VScaleApp()));
 }

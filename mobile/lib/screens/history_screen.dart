@@ -122,7 +122,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'BioScale - ${I18nService.t('history.title')}',
+        text: 'VScale - ${I18nService.t('history.title')}',
       );
     } catch (e) {
       debugPrint('Share error: $e');

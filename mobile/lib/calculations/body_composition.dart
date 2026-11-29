@@ -892,7 +892,10 @@ Map<String, ClassificationResult> getClassifications(
     final bounds = [ageDbl - 5, ageDbl, ageDbl + 5];
     final labels = [t('zone.metabolic_age.1'), t('zone.metabolic_age.2'), t('zone.metabolic_age.3'), t('zone.metabolic_age.4')];
     final colors = ['primary', 'success', 'warning', 'danger'];
-    final (label, color, _) = _getClassification(val, bounds, labels, colors);
+    // Equal chronological and metabolic age is normal, not above normal.
+    final (label, color, _) = val == ageDbl
+        ? (labels[1], colors[1], 1)
+        : _getClassification(val, bounds, labels, colors);
     cls['metabolic_age'] = ClassificationResult(
       value: val, unit: t('common.years'), name: t('metric.metabolic_age'),
       label: label, color: color, bounds: bounds, zoneColors: colors,
