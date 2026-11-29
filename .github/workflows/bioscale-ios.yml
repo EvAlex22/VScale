@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Get VScale
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Install Flutter
@@ -73,7 +73,7 @@ jobs:
           ditto -c -k --norsrc --keepParent Payload VScale.ipa
           unzip -tq VScale.ipa
       - name: Save IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: VScale-iPhone
           path: VScale.ipa
