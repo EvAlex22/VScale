@@ -46,7 +46,7 @@ jobs:
         working-directory: mobile
         run: |
           flutter pub get
-          flutter test test/weighing_test.dart test/appearance_test.dart
+          flutter test test/weighing_test.dart test/appearance_test.dart test/body_silhouette_test.dart
           # Configure Flutter and CocoaPods, then build the unsigned device target directly.
           # This avoids Flutter's post-build provisioning-profile check for the
           # deliberately unsigned artifact. TestFlight needs a separate signed archive.

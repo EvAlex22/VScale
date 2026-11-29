@@ -11,16 +11,19 @@ class BodyCompositionReport extends StatelessWidget {
   final Map<String, dynamic> metrics;
   final Map<String, ClassificationResult> classifications;
   final String sex;
+  final int? age;
 
   const BodyCompositionReport({
     super.key,
     required this.metrics,
     required this.classifications,
     required this.sex,
+    this.age,
   });
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final weight = (metrics['weight_kg'] as num).toDouble();
     final waterMass = (metrics['water_mass_kg'] as num).toDouble();
     final fatMass = (metrics['fat_mass_kg'] as num).toDouble();
@@ -114,7 +117,7 @@ class BodyCompositionReport extends StatelessWidget {
           SizedBox(
             width: 130,
             height: 240,
-            child: BodySilhouette(waterPercent: waterPercent, sex: sex),
+            child: BodySilhouette(waterPercent: waterPercent, sex: sex, age: age),
           ),
           SizedBox(width: 16),
           Expanded(
