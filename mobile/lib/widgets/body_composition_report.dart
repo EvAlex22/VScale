@@ -4,7 +4,7 @@ import '../services/i18n_service.dart';
 import '../calculations/body_composition.dart';
 import 'body_silhouette.dart';
 import 'composition_bar.dart';
-import 'body_type_grid.dart';
+import 'body_type_animal.dart';
 import 'weight_control_tips.dart';
 
 class BodyCompositionReport extends StatelessWidget {
@@ -48,7 +48,7 @@ class BodyCompositionReport extends StatelessWidget {
             weight, waterMass, fatMass, proteinMass, boneMass, waterPercent,
           ),
           SizedBox(height: 16),
-          _buildBodyTypeSection(bodyType),
+          _buildBodyTypeSection(bodyType, bmi, fatPercent),
           SizedBox(height: 16),
           _buildWeightTipsSection(controlData),
           SizedBox(height: 24),
@@ -291,16 +291,17 @@ class BodyCompositionReport extends StatelessWidget {
     );
   }
 
-  Widget _buildBodyTypeSection(Map<String, dynamic> bodyType) {
+  Widget _buildBodyTypeSection(Map<String, dynamic> bodyType, double bmi, double fatPercent) {
     return _buildCard([
       _buildSectionTitle(I18nService.t('report.body_type_title')),
-      SizedBox(height: 16),
-      BodyTypeGrid(
-        activeRow: bodyType['row'] as int,
-        activeCol: bodyType['col'] as int,
+      const SizedBox(height: 16),
+      BodyTypeAnimal(
+        row: bodyType['row'] as int,
+        col: bodyType['col'] as int,
         bodyTypeKey: bodyType['key'] as String,
-        fatLow: (bodyType['fat_low'] as num).toDouble(),
-        fatHigh: (bodyType['fat_high'] as num).toDouble(),
+        bmi: bmi,
+        fatPercent: fatPercent,
+        age: age,
       ),
     ]);
   }
