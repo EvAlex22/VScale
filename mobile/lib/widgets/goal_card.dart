@@ -16,7 +16,7 @@ class GoalCard extends StatelessWidget {
     required this.goal,
     this.currentWeight,
     this.idealWeight,
-    this.measurements = [],
+    this.measurements = const [],
     this.onGoalUpdated,
   });
 
