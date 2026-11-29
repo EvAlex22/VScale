@@ -48,7 +48,7 @@ class _CompositionScreenState extends State<CompositionScreen>
 
   Future<void> _loadData() async {
     final db = DatabaseHelper.instance;
-    final user = await db.getActiveUser();
+    var user = await db.getActiveUser();
     if (user == null) {
       setState(() => _loading = false);
       return;
@@ -57,6 +57,13 @@ class _CompositionScreenState extends State<CompositionScreen>
     Map<String, dynamic>? m;
     if (widget.measurementId != null) {
       m = await db.getMeasurement(widget.measurementId!);
+      if (m != null && m['user_id'] != user['id']) {
+        user = await db.getUser(m['user_id'] as int);
+        if (user == null) {
+          if (mounted) setState(() => _loading = false);
+          return;
+        }
+      }
     } else {
       final measurements = await db.getMeasurements(user['id'] as int, limit: 1);
       m = measurements.isNotEmpty ? measurements.first : null;
@@ -192,7 +199,7 @@ class _CompositionScreenState extends State<CompositionScreen>
           borderRadius: BorderRadius.circular(10),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: Colors.white,
+        labelColor: AppColors.onBlue,
         unselectedLabelColor: AppColors.textSecondary,
         labelStyle: TextStyle(
           fontSize: 13,
@@ -337,7 +344,7 @@ class _CompositionScreenState extends State<CompositionScreen>
                 onPressed: () => context.push('/history'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.blue,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.onBlue,
                   padding: EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -361,6 +368,7 @@ class _CompositionScreenState extends State<CompositionScreen>
       metrics: _metrics,
       classifications: _classifications,
       sex: _user!['sex'] as String,
+      age: (_user!['age'] as num).toInt(),
     );
   }
 
@@ -378,7 +386,7 @@ class _CompositionScreenState extends State<CompositionScreen>
 
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'BioScale - ${I18nService.t('composition.title')}',
+        text: 'VScale - ${I18nService.t('composition.title')}',
       );
     } catch (e) {
       debugPrint('Share error: $e');

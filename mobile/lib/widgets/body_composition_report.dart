@@ -4,23 +4,26 @@ import '../services/i18n_service.dart';
 import '../calculations/body_composition.dart';
 import 'body_silhouette.dart';
 import 'composition_bar.dart';
-import 'body_type_grid.dart';
+import 'body_type_animal.dart';
 import 'weight_control_tips.dart';
 
 class BodyCompositionReport extends StatelessWidget {
   final Map<String, dynamic> metrics;
   final Map<String, ClassificationResult> classifications;
   final String sex;
+  final int? age;
 
   const BodyCompositionReport({
     super.key,
     required this.metrics,
     required this.classifications,
     required this.sex,
+    this.age,
   });
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final weight = (metrics['weight_kg'] as num).toDouble();
     final waterMass = (metrics['water_mass_kg'] as num).toDouble();
     final fatMass = (metrics['fat_mass_kg'] as num).toDouble();
@@ -45,7 +48,7 @@ class BodyCompositionReport extends StatelessWidget {
             weight, waterMass, fatMass, proteinMass, boneMass, waterPercent,
           ),
           SizedBox(height: 16),
-          _buildBodyTypeSection(bodyType),
+          _buildBodyTypeSection(bodyType, bmi, fatPercent),
           SizedBox(height: 16),
           _buildWeightTipsSection(controlData),
           SizedBox(height: 24),
@@ -114,7 +117,7 @@ class BodyCompositionReport extends StatelessWidget {
           SizedBox(
             width: 130,
             height: 240,
-            child: BodySilhouette(waterPercent: waterPercent, sex: sex),
+            child: BodySilhouette(waterPercent: waterPercent, sex: sex, age: age),
           ),
           SizedBox(width: 16),
           Expanded(
@@ -288,16 +291,17 @@ class BodyCompositionReport extends StatelessWidget {
     );
   }
 
-  Widget _buildBodyTypeSection(Map<String, dynamic> bodyType) {
+  Widget _buildBodyTypeSection(Map<String, dynamic> bodyType, double bmi, double fatPercent) {
     return _buildCard([
       _buildSectionTitle(I18nService.t('report.body_type_title')),
-      SizedBox(height: 16),
-      BodyTypeGrid(
-        activeRow: bodyType['row'] as int,
-        activeCol: bodyType['col'] as int,
+      const SizedBox(height: 16),
+      BodyTypeAnimal(
+        row: bodyType['row'] as int,
+        col: bodyType['col'] as int,
         bodyTypeKey: bodyType['key'] as String,
-        fatLow: (bodyType['fat_low'] as num).toDouble(),
-        fatHigh: (bodyType['fat_high'] as num).toDouble(),
+        bmi: bmi,
+        fatPercent: fatPercent,
+        age: age,
       ),
     ]);
   }

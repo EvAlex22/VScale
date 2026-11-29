@@ -216,6 +216,12 @@ class DatabaseHelper {
     return db.query('users', orderBy: 'name ASC');
   }
 
+  Future<Map<String, dynamic>?> getUser(int id) async {
+    final db = await database;
+    final rows = await db.query('users', where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : rows.first;
+  }
+
   Future<Map<String, dynamic>?> getActiveUser() async {
     final db = await database;
     final results = await db.query(
