@@ -21,6 +21,7 @@ class _MetricRowState extends State<MetricRow> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final c = widget.classification;
     final statusColor = AppColors.statusColor(c.color);
     final statusBg = AppColors.statusBgColor(c.color);
@@ -49,9 +50,11 @@ class _MetricRowState extends State<MetricRow> {
                   ),
                 ),
                 // Status badge
-                Container(
+                Flexible(
+                  flex: 2,
+                  child: Container(
                   padding:
-                      EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   decoration: BoxDecoration(
                     color: widget.isMissing
                         ? AppColors.bgMain
@@ -60,6 +63,8 @@ class _MetricRowState extends State<MetricRow> {
                   ),
                   child: Text(
                     c.label,
+                    textAlign: TextAlign.center,
+                    softWrap: true,
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
@@ -69,7 +74,8 @@ class _MetricRowState extends State<MetricRow> {
                     ),
                   ),
                 ),
-                SizedBox(width: 10),
+                ),
+                SizedBox(width: 8),
                 // Value
                 SizedBox(
                   width: 70,
@@ -134,7 +140,7 @@ class _MetricRowState extends State<MetricRow> {
       }
       return value.toStringAsFixed(1);
     }
-    if (unit == 'kcal' || unit == 'anos' || unit == 'years' || unit == 'ans' || unit == 'años') {
+    if (unit == 'kcal' || unit == 'anos' || unit == 'years' || unit == 'ans' || unit == 'años' || unit == 'лет' || unit == 'שנים') {
       return '${value.toInt()} $unit';
     }
     return '${value.toStringAsFixed(1)} $unit';

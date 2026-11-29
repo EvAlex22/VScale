@@ -192,7 +192,7 @@ class _CompositionScreenState extends State<CompositionScreen>
           borderRadius: BorderRadius.circular(10),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: Colors.white,
+        labelColor: AppColors.onBlue,
         unselectedLabelColor: AppColors.textSecondary,
         labelStyle: TextStyle(
           fontSize: 13,
@@ -337,7 +337,7 @@ class _CompositionScreenState extends State<CompositionScreen>
                 onPressed: () => context.push('/history'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.blue,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.onBlue,
                   padding: EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -378,7 +378,7 @@ class _CompositionScreenState extends State<CompositionScreen>
 
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'BioScale - ${I18nService.t('composition.title')}',
+        text: 'VScale - ${I18nService.t('composition.title')}',
       );
     } catch (e) {
       debugPrint('Share error: $e');

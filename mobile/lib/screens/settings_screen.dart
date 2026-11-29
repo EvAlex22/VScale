@@ -55,6 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       body: SafeArea(
@@ -91,14 +92,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
               _sectionLabel(I18nService.t('appearance.title')),
               _buildCard([
-                SegmentedButton<ThemeMode>(
-                  segments: [
-                    ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.settings_brightness), label: Text(I18nService.t('appearance.system'))),
-                    ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined), label: Text(I18nService.t('appearance.light'))),
-                    ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined), label: Text(I18nService.t('appearance.dark'))),
-                  ],
-                  selected: {AppTheme.mode.value},
-                  onSelectionChanged: (value) => AppTheme.setMode(value.first),
+                ValueListenableBuilder<ThemeMode>(
+                  valueListenable: AppTheme.mode,
+                  builder: (context, mode, _) => Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final option in [
+                        (ThemeMode.system, Icons.settings_brightness, 'appearance.system'),
+                        (ThemeMode.light, Icons.light_mode_outlined, 'appearance.light'),
+                        (ThemeMode.dark, Icons.dark_mode_outlined, 'appearance.dark'),
+                      ])
+                        ChoiceChip(
+                          avatar: Icon(option.$2, size: 18),
+                          label: Text(I18nService.t(option.$3)),
+                          selected: mode == option.$1,
+                          onSelected: (_) => AppTheme.setMode(option.$1),
+                        ),
+                    ],
+                  ),
                 ),
               ]),
               SizedBox(height: 20),
@@ -216,7 +228,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionLabel(I18nService.t('settings.about')),
               _buildCard([
                 Text(
-                  'VScale v1.4.0',
+                  'VScale v1.5.0',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
