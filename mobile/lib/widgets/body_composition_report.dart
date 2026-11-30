@@ -301,6 +301,8 @@ class BodyCompositionReport extends StatelessWidget {
         bodyTypeKey: bodyType['key'] as String,
         bmi: bmi,
         fatPercent: fatPercent,
+        fatLow: (bodyType['fat_low'] as num).toDouble(),
+        fatHigh: (bodyType['fat_high'] as num).toDouble(),
         age: age,
       ),
     ]);
