@@ -87,6 +87,7 @@ class BleService {
   Timer? _rssiTimer;
   Timer? _gattDelay;
   Timer? _deadline;
+  Future<void>? _cleanup;
   static int signalBars(int? rssi) => rssi == null ? 0 : rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -78 ? 2 : 1;
   late final _reading = ScaleReading((weight, impedance) {
     _emit(BleState(status: BleStatus.complete, weightKg: weight,
@@ -95,6 +96,8 @@ class BleService {
     _deadline?.cancel();
     _gattDelay?.cancel();
     _rssiTimer?.cancel();
+    _active = false;
+    _cleanup = _stopRadio();
   });
   BleState _currentState = const BleState();
 
@@ -117,6 +120,7 @@ class BleService {
         _emit(const BleState(status: BleStatus.error, errorMessage: 'ble.adapter_off'));
         return;
       }
+      await _cleanup;
       await _stopRadio();
       if (session != _session) return;
       _reading.reset();
@@ -301,6 +305,7 @@ class BleService {
     if (!_active || session != _session || _currentState.status == BleStatus.complete) return;
     await _disconnect();
     if (!_active || session != _session) return;
+    _reading.reset();
     _deviceId = null;
     _rssi = null;
     _emit(const BleState(status: BleStatus.scanning));

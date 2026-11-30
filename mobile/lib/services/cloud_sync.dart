@@ -16,6 +16,7 @@ dynamic _canonical(dynamic value) {
     return {for (final key in keys) key: _canonical(value[key])};
   }
   if (value is List) return value.map(_canonical).toList();
+  if (value is double && value.isFinite && value == value.truncateToDouble()) return value.toInt();
   return value;
 }
 String canonicalJson(dynamic value) => jsonEncode(_canonical(value));
@@ -52,6 +53,7 @@ class CloudSync {
   static final _endpoint = Uri.parse('https://vscale-api.alexandrovich.cc/v1/sync');
   final status = ValueNotifier<String>('cloud.disabled');
   final enabled = ValueNotifier<bool>(false);
+  final dataVersion = ValueNotifier<int>(0);
   Future<void>? _running;
   bool _again = false;
   Timer? _timer;
@@ -122,6 +124,13 @@ class CloudSync {
     status.value = 'cloud.disabled';
   }
 
+  // Factory reset is local only; reset the merge baseline so an explicit
+  // re-enable restores the account instead of deleting its remote history.
+  Future<void> resetLocalBaseline() async {
+    final db = await _db;
+    await db.update('cloud_state', {'enabled': 0, 'baseline': '{}'}, where: 'slot = 1');
+  }
+
   Future<void> sync() {
     if (!Platform.isIOS || !enabled.value) return Future.value();
     if (_running != null) { _again = true; return _running!; }
@@ -159,17 +168,19 @@ class CloudSync {
       if (!enabled.value) return;
       // If local writes happened while the network was in flight, preserve
       // them and retry. Never replace unacknowledged local changes.
+      var changed = false;
       await db.transaction((txn) async {
         final current = await _state(txn);
         if (current?['owner'] != subject || current?['enabled'] != 1 || !enabled.value) return;
-        if (canonicalJson(await _snapshot(txn)) != canonicalJson(local)) {
-          _again = true;
-          return;
-        }
-        await _apply(txn, merged);
+        final latest = await _snapshot(txn);
+        final rebased = mergeCloudRecords(local, latest, merged);
+        changed = canonicalJson(latest) != canonicalJson(rebased);
+        if (changed) await _apply(txn, rebased);
         await txn.update('cloud_state', {'baseline': canonicalJson(merged)}, where: 'slot = 1');
+        if (canonicalJson(rebased) != canonicalJson(merged)) _again = true;
       });
-      status.value = 'cloud.synced';
+      if (changed) dataVersion.value++;
+      status.value = enabled.value ? 'cloud.synced' : 'cloud.disabled';
     } on CloudConflict {
       status.value = 'cloud.conflict';
     } on PlatformException catch (e) {

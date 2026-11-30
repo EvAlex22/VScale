@@ -1,4 +1,6 @@
 import '../services/health_export.dart';
+import '../services/cloud_sync.dart';
+import 'dart:async';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +38,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _loadData();
     _exportPending();
+    CloudSync.instance.dataVersion.addListener(_cloudChanged);
+  }
+
+  void _cloudChanged() { if (mounted) unawaited(_loadData()); }
+
+  @override
+  void dispose() {
+    CloudSync.instance.dataVersion.removeListener(_cloudChanged);
+    super.dispose();
   }
 
   Future<void> _exportPending() async {
@@ -169,6 +180,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     };
 
     final newId = await db.insertMeasurement(measurement);
+    unawaited(CloudSync.instance.sync());
     await _exportPending();
 
     await _loadData();
@@ -544,6 +556,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ),
+        if (searching && rssi == null)
+          Padding(padding: const EdgeInsets.only(top: 4), child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(minHeight: 2, color: AppColors.blue,
+              backgroundColor: AppColors.blueLight))),
         if (!isDisabled && !isComplete)
           Padding(
             padding: EdgeInsets.only(top: 6),
