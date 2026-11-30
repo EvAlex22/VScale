@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/bioscale-ios.yml
       - "mobile/**"
+      - cloudflare/config.json
 
 permissions:
   contents: read
@@ -43,14 +44,11 @@ jobs:
           path.write_bytes(plistlib.dumps(info))
           PYTHON
       - name: Configure Google backend audience
-        if: vars.GOOGLE_SERVER_CLIENT_ID != ''
-        env:
-          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
         run: |
           python3 - <<'PYTHON'
-          import os, plistlib, re
+          import json, plistlib, re
           from pathlib import Path
-          client = os.environ['GOOGLE_SERVER_CLIENT_ID']
+          client = json.loads(Path('cloudflare/config.json').read_text())['google_server_client_id']
           assert re.fullmatch(r'[0-9]+-[a-zA-Z0-9-]+\.apps\.googleusercontent\.com', client)
           p = Path('mobile/ios/Runner/Info.plist')
           info = plistlib.loads(p.read_bytes())

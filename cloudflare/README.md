@@ -3,9 +3,9 @@
 Local SQLite is authoritative offline. Cloud sync is explicit opt-in and binds the entire local family dataset to one Google subject. It syncs profiles, measurements, goals and fasting sessions, not device MAC addresses, raw BLE packets or Apple Health export state. No Google Drive. No credentials or measurements in application logs. No end-to-end encryption: use Cloudflare D1 platform encryption and account access restrictions.
 
 ## Deploy
-1. Create D1 database `vscale-db` in the account that owns `alexandrovich.cc` and copy its UUID.
-2. Create a Google OAuth **Web application** client ID (server audience) in the same Google Cloud project as the current iOS client. Set repository variable `GOOGLE_SERVER_CLIENT_ID` to that public ID; both iOS and Worker builds use it. Re-sign-in if necessary.
-3. In repository Actions variables set `CLOUDFLARE_ACCOUNT_ID` and `VSCALE_D1_DATABASE_ID`. Store a scoped Cloudflare token in environment `vscale-production` secret `CLOUDFLARE_API_TOKEN` (Workers Scripts write, D1 edit, custom domain permissions for the specified zone; no global key).
+1. D1 database UUID and Google OAuth server audience are already configured in `config.json`. Both builds read the same public identifiers. Confirm that the Google client is a **Web application** client in the same project as the iOS client. Re-sign-in if necessary.
+2. Verify the database belongs to the Cloudflare account that owns `alexandrovich.cc`.
+3. In repository Actions variables set `CLOUDFLARE_ACCOUNT_ID`. Store a scoped Cloudflare token in environment `vscale-production` secret `CLOUDFLARE_API_TOKEN` (Workers Scripts write, D1 edit, custom domain permissions for the specified zone; no global key).
 4. Run Deploy VScale Cloudflare API workflow from the new branch after it is available on the default branch. Alternatively generate equivalent Wrangler configuration locally, run migrations and deploy.
 5. Build iPhone IPA again after setting the Google server audience. Settings > Google sign-in > Cloud sync; confirm upload of family profiles. On a new installation sign into the same Google account, enable cloud sync, and restore. Check cloud status.
 
