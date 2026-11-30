@@ -361,7 +361,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 _languagePicker(),
                 SizedBox(height: 24),
                 Text(
-                  'BioScale',
+                  'VScale',
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w800,
@@ -387,7 +387,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.blue,
-                      foregroundColor: Colors.white,
+                      foregroundColor: AppColors.onBlue,
                       padding: EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
