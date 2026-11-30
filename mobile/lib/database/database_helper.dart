@@ -399,6 +399,7 @@ class DatabaseHelper {
       await txn.delete('measurements');
       await txn.delete('ble_devices');
       await txn.delete('users');
+      await txn.update('cloud_state', {'enabled': 0, 'baseline': '{}'}, where: 'slot = 1');
     });
   }
 

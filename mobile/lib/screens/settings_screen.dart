@@ -380,7 +380,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirmed != true) return;
     await CloudSync.instance.disable();
     await DatabaseHelper.instance.deleteAllData();
-    await CloudSync.instance.resetLocalBaseline();
     _showMessage(I18nService.t('settings.all_deleted'), true);
   }
 

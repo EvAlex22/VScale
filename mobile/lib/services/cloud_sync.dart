@@ -124,13 +124,6 @@ class CloudSync {
     status.value = 'cloud.disabled';
   }
 
-  // Factory reset is local only; reset the merge baseline so an explicit
-  // re-enable restores the account instead of deleting its remote history.
-  Future<void> resetLocalBaseline() async {
-    final db = await _db;
-    await db.update('cloud_state', {'enabled': 0, 'baseline': '{}'}, where: 'slot = 1');
-  }
-
   Future<void> sync() {
     if (!Platform.isIOS || !enabled.value) return Future.value();
     if (_running != null) { _again = true; return _running!; }
