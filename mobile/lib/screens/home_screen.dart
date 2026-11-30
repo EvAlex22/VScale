@@ -469,10 +469,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     Color bgColor = AppColors.blue;
     bool isDisabled = false;
     bool isComplete = false;
+    int? rssi;
+    bool searching = false;
 
     bleState.whenData((state) {
+      rssi = state.rssi;
       switch (state.status) {
+        case BleStatus.found:
         case BleStatus.scanning:
+          searching = true;
           label = I18nService.t('overview.step_on_scale');
           bgColor = AppColors.purple;
           isDisabled = true;
@@ -495,7 +500,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           isComplete = true;
           break;
         case BleStatus.error:
-          label = state.errorMessage ?? I18nService.t('common.error');
+          label = I18nService.t(state.errorMessage ?? 'common.error');
           bgColor = AppColors.red;
           break;
         default:
@@ -525,13 +530,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               elevation: 4,
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                letterSpacing: 0.5,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (isDisabled || isComplete) ...[
+                  _BleSignal(rssi: rssi, searching: searching),
+                  const SizedBox(width: 12),
+                ],
+                Flexible(child: Text(label, textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w800,
+                    fontSize: 16, letterSpacing: 0.5))),
+              ],
             ),
           ),
         ),
@@ -631,6 +640,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _BleSignal extends StatelessWidget {
+  const _BleSignal({required this.rssi, required this.searching});
+  final int? rssi;
+  final bool searching;
+  @override
+  Widget build(BuildContext context) {
+    final count = BleService.signalBars(rssi);
+    return Semantics(
+      label: rssi == null ? 'BLE' : 'BLE $rssi dBm',
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(height: 22, child: Row(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < 4; i++)
+              AnimatedContainer(duration: const Duration(milliseconds: 240),
+                margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                width: 5, height: 7.0 + i * 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: i < count ? 1 : .27),
+                  borderRadius: BorderRadius.circular(2))),
+          ],
+        )),
+        const SizedBox(height: 3),
+        Text(rssi == null ? (searching ? 'BLE…' : 'BLE') : '$rssi dBm',
+          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+      ]),
     );
   }
 }

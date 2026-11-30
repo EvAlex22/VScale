@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
+import '../services/cloud_sync.dart';
 import '../services/i18n_service.dart';
 import '../database/database_helper.dart';
 
@@ -49,6 +50,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _googleBusy = true);
     try {
       if (_email != null) {
+        await CloudSync.instance.disable();
         await _google.invokeMethod<void>('signOut');
         if (mounted) setState(() { _email = null; _pendingGoogleId = null; });
         return;

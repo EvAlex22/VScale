@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'services/i18n_service.dart';
+import 'services/cloud_sync.dart';
+import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'theme/app_theme.dart';
 import 'package:flutter/services.dart';
@@ -52,6 +54,12 @@ class _VScaleAppState extends State<VScaleApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(CloudSync.instance.init());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(CloudSync.instance.sync());
   }
 
   @override

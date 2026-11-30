@@ -42,11 +42,26 @@ jobs:
           })
           path.write_bytes(plistlib.dumps(info))
           PYTHON
+      - name: Configure Google backend audience
+        if: vars.GOOGLE_SERVER_CLIENT_ID != ''
+        env:
+          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+        run: |
+          python3 - <<'PYTHON'
+          import os, plistlib, re
+          from pathlib import Path
+          client = os.environ['GOOGLE_SERVER_CLIENT_ID']
+          assert re.fullmatch(r'[0-9]+-[a-zA-Z0-9-]+\.apps\.googleusercontent\.com', client)
+          p = Path('mobile/ios/Runner/Info.plist')
+          info = plistlib.loads(p.read_bytes())
+          info['GIDServerClientID'] = client
+          p.write_bytes(plistlib.dumps(info))
+          PYTHON
       - name: Build for a physical iPhone
         working-directory: mobile
         run: |
           flutter pub get
-          flutter test test/weighing_test.dart test/appearance_test.dart test/body_silhouette_test.dart test/body_type_animal_test.dart
+          flutter test test/weighing_test.dart test/appearance_test.dart test/body_silhouette_test.dart test/body_type_animal_test.dart test/cloud_merge_test.dart test/ble_signal_test.dart
           # Configure Flutter and CocoaPods, then build the unsigned device target directly.
           # This avoids Flutter's post-build provisioning-profile check for the
           # deliberately unsigned artifact. TestFlight needs a separate signed archive.

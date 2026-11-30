@@ -26,10 +26,11 @@ class DatabaseHelper {
     final path = join(dbPath, fileName);
     return openDatabase(
       path,
-      version: 3,
+      version: 4,
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await _createHealthTables(db);
         if (oldVersion < 3) await _addTracking(db);
+        if (oldVersion < 4) await _addCloudSync(db);
       },
       onCreate: _createDB,
     );
@@ -131,6 +132,7 @@ class DatabaseHelper {
     await _createHealthTables(db);
 
     await _addTracking(db);
+    await _addCloudSync(db);
 
     // Indexes for common queries
     await db.execute(
@@ -151,6 +153,22 @@ class DatabaseHelper {
     await db.execute('ALTER TABLE measurements ADD COLUMN health_saved INTEGER NOT NULL DEFAULT 0');
     await db.execute('ALTER TABLE users ADD COLUMN google_id TEXT');
     await db.execute('CREATE UNIQUE INDEX idx_users_google ON users(google_id)');
+  }
+
+  Future<void> _addCloudSync(Database db) async {
+    for (final table in ['users', 'measurements', 'goals', 'fasting_sessions']) {
+      await db.execute('ALTER TABLE $table ADD COLUMN sync_id TEXT');
+      await db.execute('UPDATE $table SET sync_id = lower(hex(randomblob(16))) WHERE sync_id IS NULL');
+      await db.execute('CREATE UNIQUE INDEX idx_${table}_sync ON $table(sync_id)');
+      await db.execute('''CREATE TRIGGER sync_id_$table AFTER INSERT ON $table
+        WHEN NEW.sync_id IS NULL BEGIN
+          UPDATE $table SET sync_id = lower(hex(randomblob(16))) WHERE id = NEW.id;
+        END''');
+    }
+    await db.execute('''CREATE TABLE cloud_state (
+      slot INTEGER PRIMARY KEY CHECK(slot = 1), owner TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 0, baseline TEXT NOT NULL DEFAULT '{}'
+    )''');
   }
 
   Future<({double? current, double? previous})> weeklyTrend(int userId) async {
@@ -343,10 +361,11 @@ class DatabaseHelper {
 
     if (rows.isEmpty) return '';
 
-    final header = rows.first.keys.join(',');
+    final columns = rows.first.keys.where((key) => key != 'sync_id').toList();
+    final header = columns.join(',');
     final lines = <String>[header];
     for (final row in rows) {
-      final values = row.values.map((v) {
+      final values = columns.map((key) { final v = row[key];
         if (v == null) return '';
         final s = v.toString();
         // Escape values that contain commas or quotes
