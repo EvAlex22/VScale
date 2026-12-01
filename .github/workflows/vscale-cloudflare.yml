@@ -46,6 +46,8 @@ jobs:
           JS
       - run: npm install --no-audit --no-fund
       - run: npm test
+      - name: Diagnose Cloudflare token and D1 access
+        run: node diagnose.mjs
       - run: npx wrangler d1 migrations apply DB --remote
       - run: npx wrangler deploy
       - name: Verify endpoint and auth
