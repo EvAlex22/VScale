@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
+import '../services/cloud_sync.dart';
 import '../services/i18n_service.dart';
 import '../database/database_helper.dart';
+import 'settings_screen.dart';
 
 enum _ProfileMode { list, editForm, newForm }
 
@@ -24,6 +27,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   List<Map<String, dynamic>> _users = [];
   int? _selectedUserId;
+  int? _activeUserId;
+  bool _loadingProfiles = true;
   String _sex = 'M';
   String _activity = 'moderate';
   _ProfileMode _mode = _ProfileMode.list;
@@ -40,15 +45,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final ready = await _google.invokeMethod<bool>('configured') ?? false;
       final identity = ready ? await _google.invokeMapMethod<String, String>('restore') : null;
       if (mounted) setState(() { _googleReady = ready; _email = identity?['email']; });
+    } catch (_) {
+      if (mounted) setState(() => _googleReady = false);
     } finally {
       if (mounted) setState(() => _googleBusy = false);
     }
   }
 
   Future<void> _accountAction() async {
+    if (_googleBusy) return;
     setState(() => _googleBusy = true);
     try {
       if (_email != null) {
+        await CloudSync.instance.disable();
         await _google.invokeMethod<void>('signOut');
         if (mounted) setState(() { _email = null; _pendingGoogleId = null; });
         return;
@@ -63,8 +72,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final linked = users.where((u) => u['google_id'] == id).firstOrNull;
       if (linked != null) {
         await db.setActiveUser(linked['id'] as int);
-        if (mounted) context.go('/');
+        await _loadUsers();
+        return;
       } else {
+        // On a fresh installation let the user restore the cloud dataset first.
+        if (users.isEmpty) return;
         final active = await db.getActiveUser();
         if (!mounted) return;
         if (active != null && active['google_id'] == null && _mode != _ProfileMode.newForm) {
@@ -98,28 +110,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    CloudSync.instance.dataVersion.addListener(_cloudChanged);
     _loadUsers();
     _restoreGoogle();
+  }
+
+  void _cloudChanged() {
+    if (mounted) unawaited(_loadUsers());
   }
 
   Future<void> _loadUsers() async {
     final db = DatabaseHelper.instance;
     final users = await db.getUsers();
     final active = await db.getActiveUser();
-
+    if (!mounted) return;
     setState(() {
+      final wasEmpty = _users.isEmpty;
       _users = users;
-      if (active != null) {
-        _selectedUserId = active['id'] as int;
+      _activeUserId = active?['id'] as int?;
+      _loadingProfiles = false;
+      if (_users.isEmpty) {
+        if (_isFirstLoad || !wasEmpty) _clearForm();
+        _mode = _ProfileMode.newForm;
+      } else if (_isFirstLoad || wasEmpty || _mode == _ProfileMode.list) {
+        _mode = _ProfileMode.list;
+        _selectedUserId = _activeUserId;
+      } else if (_mode == _ProfileMode.editForm &&
+          !_users.any((u) => u['id'] == _selectedUserId)) {
+        _mode = _ProfileMode.list;
+        _selectedUserId = _activeUserId;
       }
-      // On first load, if no users exist, go straight to form
-      if (_isFirstLoad) {
-        _isFirstLoad = false;
-        if (_users.isEmpty) {
-          _mode = _ProfileMode.newForm;
-          _clearForm();
-        }
-      }
+      _isFirstLoad = false;
     });
   }
 
@@ -185,13 +206,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     await db.setActiveUser(_selectedUserId!);
-
     if (mounted) {
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go('/');
-      }
+      setState(() => _mode = _ProfileMode.list);
+      await _loadUsers();
+      unawaited(CloudSync.instance.sync());
     }
   }
 
@@ -207,19 +225,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(),
-              if (Platform.isIOS)
-                ListTile(
-                  leading: Icon(Icons.account_circle_outlined),
-                  title: Text(I18nService.t(_email == null ? 'google.signin' : 'google.signout')),
-                  subtitle: _email != null ? Text(_email!) : !_googleReady && !_googleBusy
-                      ? Text(I18nService.t('google.setup')) : null,
-                  onTap: _googleReady && !_googleBusy ? _accountAction : null,
-                ),
-              SizedBox(height: 16),
-              if (_users.isEmpty || _mode == _ProfileMode.editForm || _mode == _ProfileMode.newForm)
-                _buildForm()
-              else
-                _buildProfileList(),
+              const SizedBox(height: 12),
+              if (_loadingProfiles)
+                const Center(child: CircularProgressIndicator())
+              else ...[
+                if (_mode == _ProfileMode.list)
+                  _buildProfileList()
+                else if (_users.isNotEmpty)
+                  _buildForm(),
+                // Keep sign-in and restoration available before the first profile.
+                if (_mode == _ProfileMode.list || _users.isEmpty) ...[
+                  if (Platform.isIOS) ...[
+                    if (_users.isNotEmpty) const SizedBox(height: 20),
+                    _buildCard([
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.account_circle_outlined, color: AppColors.blue),
+                        title: Text(I18nService.t('appearance.google')),
+                        subtitle: Text(_email ?? I18nService.t(_googleReady ? 'google.signin' : 'google.setup')),
+                        trailing: _googleBusy
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.chevron_right),
+                        onTap: _googleReady && !_googleBusy ? _accountAction : null,
+                      ),
+                    ]),
+                    const SizedBox(height: 20),
+                  ],
+                  if (_users.isEmpty) ...[
+                    Text(I18nService.t('profile.new_profile'), style: TextStyle(
+                      fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                    const SizedBox(height: 8),
+                    _buildForm(),
+                    const SizedBox(height: 20),
+                  ],
+                  SettingsPanel(activeUserId: _activeUserId, onDataChanged: _loadUsers),
+                ],
+              ],
               SizedBox(height: 24),
             ],
           ),
@@ -231,13 +272,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildHeader() {
     String title;
     if (_users.isEmpty) {
-      title = I18nService.t('profile.new_profile');
+      title = I18nService.t('combined.title');
     } else if (_mode == _ProfileMode.editForm) {
       title = I18nService.t('profile.title');
     } else if (_mode == _ProfileMode.newForm) {
       title = I18nService.t('profile.new_profile');
     } else {
-      title = I18nService.t('profile.title');
+      title = I18nService.t('combined.title');
     }
 
     return Row(
@@ -255,14 +296,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           },
           color: AppColors.textPrimary,
         ),
-        Text(
+        Expanded(child: Text(
           title,
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
           ),
-        ),
+        )),
       ],
     );
   }
@@ -288,7 +329,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           SizedBox(height: 12),
           ..._users.map((user) {
-            final isActive = user['id'] == _selectedUserId;
+            final isActive = user['id'] == _activeUserId;
             return Container(
               margin: EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
@@ -304,7 +345,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   radius: 18,
                   backgroundColor: isActive ? AppColors.blue : AppColors.borderLight,
                   child: Text(
-                    (user['name']?.toString() ?? '?')[0].toUpperCase(),
+                    ((user['name']?.toString() ?? '').trim().isEmpty ? '?' : user['name'].toString().trim()[0]).toUpperCase(),
                     style: TextStyle(
                       color: isActive ? Colors.white : AppColors.textSecondary,
                       fontWeight: FontWeight.w700,
@@ -353,7 +394,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: () async {
                   final db = DatabaseHelper.instance;
                   await db.setActiveUser(user['id'] as int);
-                  setState(() => _selectedUserId = user['id'] as int);
+                  if (mounted) setState(() {
+                    _activeUserId = user['id'] as int;
+                    _selectedUserId = _activeUserId;
+                  });
                 },
               ),
             );
@@ -581,6 +625,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void dispose() {
+    CloudSync.instance.dataVersion.removeListener(_cloudChanged);
     _nameController.dispose();
     _ageController.dispose();
     _heightController.dispose();

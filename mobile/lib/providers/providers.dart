@@ -4,7 +4,11 @@ import '../database/database_helper.dart';
 import '../services/i18n_service.dart';
 
 // BLE
-final bleServiceProvider = Provider((ref) => BleService());
+final bleServiceProvider = Provider((ref) {
+  final service = BleService();
+  ref.onDispose(service.dispose);
+  return service;
+});
 final bleStateProvider = StreamProvider<BleState>((ref) {
   return ref.watch(bleServiceProvider).stateStream;
 });

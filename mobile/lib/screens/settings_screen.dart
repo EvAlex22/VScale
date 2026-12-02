@@ -1,104 +1,63 @@
 import 'dart:io';
-import 'package:flutter/services.dart';
 import '../widgets/health_export_card.dart';
+import '../services/cloud_sync.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
 import '../theme/app_theme.dart';
 import '../services/i18n_service.dart';
 import '../database/database_helper.dart';
 
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+/// Embedded settings. ProfileScreen owns navigation and Google sign-in.
+class SettingsPanel extends StatefulWidget {
+  const SettingsPanel({super.key, this.activeUserId, this.onDataChanged});
+  final int? activeUserId;
+  final Future<void> Function()? onDataChanged;
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  State<SettingsPanel> createState() => _SettingsPanelState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsPanelState extends State<SettingsPanel> {
   String? _message;
   bool _isSuccess = false;
-  static const _google = MethodChannel('com.bioscale/google');
-  Map<String, String>? _account;
-  bool _googleBusy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (Platform.isIOS) _restoreGoogle();
-  }
-
-  Future<void> _restoreGoogle() async {
-    try {
-      final account = await _google.invokeMapMethod<String, String>('restore');
-      if (mounted) setState(() => _account = account);
-    } catch (_) { /* Interactive sign-in remains available. */ }
-  }
-
-  Future<void> _toggleGoogle() async {
-    if (_googleBusy) return;
-    setState(() => _googleBusy = true);
-    try {
-      if (_account == null) {
-        final account = await _google.invokeMapMethod<String, String>('signIn');
-        if (mounted) setState(() => _account = account);
-      } else {
-        await _google.invokeMethod<void>('signOut');
-        if (mounted) setState(() => _account = null);
-      }
-    } catch (_) {
-      if (mounted) _showMessage(I18nService.t('appearance.error'), false);
-    } finally {
-      if (mounted) setState(() => _googleBusy = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bgMain,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
-                children: [
-                  IconButton(
-                    icon: Icon(Icons.arrow_back_ios_new, size: 20),
-                    onPressed: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go('/');
-                      }
-                    },
-                    color: AppColors.textPrimary,
-                  ),
-                  Text(
-                    I18nService.t('settings.title'),
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 20),
+    Theme.of(context);
+    return Column(
+      key: const ValueKey('settings-panel'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+              if (Platform.isIOS) ...[
+                _sectionLabel(I18nService.t('combined.integrations')),
+                _buildCard([_CloudCard()]),
+                const SizedBox(height: 12),
+                _buildCard([HealthExportCard(key: ValueKey('health-${widget.activeUserId}'))]),
+                const SizedBox(height: 20),
+              ],
 
               _sectionLabel(I18nService.t('appearance.title')),
               _buildCard([
-                SegmentedButton<ThemeMode>(
-                  segments: [
-                    ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.settings_brightness), label: Text(I18nService.t('appearance.system'))),
-                    ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined), label: Text(I18nService.t('appearance.light'))),
-                    ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined), label: Text(I18nService.t('appearance.dark'))),
-                  ],
-                  selected: {AppTheme.mode.value},
-                  onSelectionChanged: (value) => AppTheme.setMode(value.first),
+                ValueListenableBuilder<ThemeMode>(
+                  valueListenable: AppTheme.mode,
+                  builder: (context, mode, _) => Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final option in [
+                        (ThemeMode.system, Icons.settings_brightness, 'appearance.system'),
+                        (ThemeMode.light, Icons.light_mode_outlined, 'appearance.light'),
+                        (ThemeMode.dark, Icons.dark_mode_outlined, 'appearance.dark'),
+                      ])
+                        ChoiceChip(
+                          avatar: Icon(option.$2, size: 18),
+                          label: Text(I18nService.t(option.$3)),
+                          selected: mode == option.$1,
+                          onSelected: (_) => AppTheme.setMode(option.$1),
+                        ),
+                    ],
+                  ),
                 ),
               ]),
               SizedBox(height: 20),
@@ -117,7 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         if (user != null) {
                           await db.updateUser(user['id'] as int, {'language': entry.key});
                         }
-                        setState(() {});
+                        if (mounted) setState(() {});
                       },
                       child: Container(
                         margin: EdgeInsets.symmetric(horizontal: 6),
@@ -151,20 +110,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ]),
               SizedBox(height: 20),
 
-              if (Platform.isIOS) ...[
-                _sectionLabel(I18nService.t('appearance.google')),
-                _buildCard([
-                  if (_account != null) Text(_account!['email'] ?? ''),
-                  if (_googleBusy)
-                    LinearProgressIndicator()
-                  else
-                    _actionButton(_account == null ? I18nService.t('appearance.signin') : I18nService.t('appearance.signout'), Icons.account_circle_outlined, _toggleGoogle),
-                ]),
-                SizedBox(height: 20),
-                _buildCard([HealthExportCard()]),
-                SizedBox(height: 20),
-              ],
-
               // Data Management
               _sectionLabel(I18nService.t('settings.manage_data')),
               _buildCard([
@@ -187,7 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionLabel(I18nService.t('settings.privacy')),
               _buildCard([
                 Text(
-                  I18nService.t('settings.privacy_text'),
+                  I18nService.t('combined.privacy'),
                   style: TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
@@ -216,7 +161,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionLabel(I18nService.t('settings.about')),
               _buildCard([
                 Text(
-                  'VScale v1.4.0',
+                  'VScale v1.7.1',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -256,10 +201,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
               SizedBox(height: 24),
-            ],
-          ),
-        ),
-      ),
+
+      ],
     );
   }
 
@@ -333,9 +276,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _showMessage(I18nService.t('settings.no_active_profile'), false);
       return;
     }
-    final path = await db.exportCsv(user['id'] as int);
-    await Share.shareXFiles([XFile(path)]);
-    _showMessage(I18nService.t('settings.csv_exported').replaceAll('{path}', path), true);
+    try {
+      final csv = await db.exportCsv(user['id'] as int);
+      if (csv.isEmpty) {
+        _showMessage(I18nService.t('combined.no_measurements'), false);
+        return;
+      }
+      final folder = await getTemporaryDirectory();
+      final file = File('${folder.path}/VScale-${user['id']}-${DateTime.now().millisecondsSinceEpoch}.csv');
+      await file.writeAsString(csv, flush: true);
+      await Share.shareXFiles([XFile(file.path, mimeType: 'text/csv')]);
+      _showMessage(I18nService.t('combined.csv_shared'), true);
+    } catch (_) {
+      _showMessage(I18nService.t('common.error'), false);
+    }
   }
 
   Future<void> _clearHistory() async {
@@ -343,11 +297,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       I18nService.t('history.delete_title'),
       I18nService.t('history.delete_confirm'),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     final db = DatabaseHelper.instance;
     final user = await db.getActiveUser();
     if (user != null) {
       await db.clearHistory(user['id'] as int);
+      await CloudSync.instance.sync();
+      await widget.onDataChanged?.call();
       _showMessage(I18nService.t('settings.history_cleared'), true);
     }
   }
@@ -355,11 +311,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _deleteAllData() async {
     final confirmed = await _confirmDialog(
       I18nService.t('settings.delete_all_title'),
-      '${I18nService.t('settings.delete_all_confirm')}\n\n${I18nService.t('settings.delete_all_warning')}',
+      '${I18nService.t('settings.delete_all_confirm')}\n\n${I18nService.t('combined.reset_warning')}',
       destructive: true,
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    await CloudSync.instance.disable();
     await DatabaseHelper.instance.deleteAllData();
+    await widget.onDataChanged?.call();
     _showMessage(I18nService.t('settings.all_deleted'), true);
   }
 
@@ -387,6 +345,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showMessage(String msg, bool success) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     setState(() {
       _message = msg;
       _isSuccess = success;
@@ -395,4 +355,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() => _message = null);
     });
   }
+}
+
+
+class _CloudCard extends StatelessWidget {
+  static final cloud = CloudSync.instance;
+
+  Future<void> _toggle(BuildContext context) async {
+    if (cloud.enabled.value) {
+      await cloud.disable();
+      return;
+    }
+    final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(I18nService.t('cloud.title')),
+      content: Text(I18nService.t('cloud.consent')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false),
+          child: Text(I18nService.t('common.cancel'))),
+        TextButton(onPressed: () => Navigator.pop(ctx, true),
+          child: Text(I18nService.t('cloud.enable'))),
+      ],
+    ));
+    if (accepted == true) await cloud.enable();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: cloud.enabled,
+    builder: (context, enabled, _) => ValueListenableBuilder<String>(
+      valueListenable: cloud.status,
+      builder: (context, status, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(contentPadding: EdgeInsets.zero,
+            secondary: Icon(Icons.cloud_outlined, color: AppColors.blue),
+            title: Text(I18nService.t('cloud.title')),
+            subtitle: Text(I18nService.t(status)),
+            value: enabled,
+            onChanged: status == 'cloud.syncing' ? null : (_) => _toggle(context)),
+          if (enabled)
+            TextButton.icon(onPressed: status == 'cloud.syncing' ? null : cloud.sync,
+              icon: const Icon(Icons.sync), label: Text(I18nService.t('cloud.now'))),
+        ],
+      ),
+    ),
+  );
 }
