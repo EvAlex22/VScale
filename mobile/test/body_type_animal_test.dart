@@ -88,7 +88,7 @@ void main() {
       expect(decoration.color, AppColors.blue);
       expect(decoration.border, isNull);
       final other = tester.widget<Container>(find.byKey(const ValueKey('body-type-cell-0-0')));
-      expect((other.decoration as BoxDecoration).color, isNot(AppColors.bgMain));
+      expect((other.decoration as BoxDecoration).color, AppColors.bgCard);
       expect((other.decoration as BoxDecoration).border, isNull);
       expect(tester.takeException(), isNull);
     }

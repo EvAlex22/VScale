@@ -41,6 +41,14 @@ void main() {
     expect(mergeCloudRecords({'u':user}, {'u':user},
       {'u':user,'a':measurement(80)},deletedMeasurementIds:{'a'}).keys.toSet(), {'u'});
   });
+  test('personal sync excludes legacy family and retains only matching personal profile', () {
+    final personal = {'kind':'users','data':{'personal_profile':1,'google_id':'subject'}};
+    final other = {'kind':'users','data':{'personal_profile':1,'google_id':'other'}};
+    expect(personalSnapshot({'u':user,'a':measurement(80)}, 'subject'), isEmpty);
+    expect(personalSnapshot({'u':personal,'legacy':user,'a':measurement(80)}, 'subject').keys.toSet(), {'u','a'});
+    expect(() => personalSnapshot({'u':other}, 'subject'), throwsA(isA<CloudConflict>()));
+    expect(() => personalSnapshot({'u':personal,'v':personal}, 'subject'), throwsA(isA<CloudConflict>()));
+  });
   test('canonical comparison ignores key order', () {
     expect(canonicalJson({'a':1,'b':2}), canonicalJson({'b':2,'a':1}));
   });

@@ -1,7 +1,7 @@
 name: bioscale_mobile
 description: "VScale - Body Composition Analysis via BLE Smart Scales"
 publish_to: 'none'
-version: 1.7.2+16
+version: 1.8.0+17
 
 environment:
   sdk: ^3.11.3

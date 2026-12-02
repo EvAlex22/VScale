@@ -105,6 +105,24 @@ CloudRecords mergeCloudRecords(CloudRecords base, CloudRecords local, CloudRecor
   return merged;
 }
 
+/// Only personal-mode records may be restored. Legacy family profiles are
+/// deliberately excluded. Never merge two independently created personal IDs.
+CloudRecords personalSnapshot(CloudRecords records, String subject) {
+  final profiles = records.entries.where((e) => _isUser(e.value) &&
+      _userData(e.value)['personal_profile'] == 1).toList();
+  if (profiles.length > 1) throw const CloudConflict();
+  if (profiles.isEmpty) return {};
+  final profile = profiles.single;
+  if (_userData(profile.value)['google_id'] != subject) throw const CloudConflict();
+  return {
+    profile.key: profile.value,
+    for (final entry in records.entries)
+      if (!_isUser(entry.value) && entry.value is Map &&
+          (entry.value['data'] as Map)['owner'] == profile.key)
+        entry.key: entry.value,
+  };
+}
+
 class CloudSync {
   CloudSync._();
   static final instance = CloudSync._();
@@ -120,7 +138,7 @@ class CloudSync {
   // Local IDs, BLE identifiers and Apple Health export state stay on-device.
   static const _fields = {
     'users': ['name','sex','age','height_cm','waist_cm','hip_cm','activity_level',
-      'created_at','updated_at','language','google_id','history_cleared_ms'],
+      'created_at','updated_at','language','google_id','history_cleared_ms','personal_profile'],
     'measurements': ['measured_at','weight_kg','impedance','bmi','body_fat_percent',
       'muscle_mass_percent','body_water_percent','bone_mass_kg','visceral_fat','bmr','tdee',
       'metabolic_age','protein_percent','fat_free_mass_kg','smm_kg','lbm_kg','impedance_index',
@@ -158,6 +176,13 @@ class CloudSync {
       await db.transaction((txn) async {
         final state = await _state(txn);
         if (state != null && state['owner'] != subject) throw const CloudConflict();
+        final profiles = await txn.query('users', limit: 1);
+        if (profiles.isNotEmpty) {
+          final profile = profiles.single;
+          final bound = profile['google_id'];
+          if (bound != null && bound != subject) throw const CloudConflict();
+          if (bound == null) await txn.update('users', {'google_id': subject}, where: 'id = ?', whereArgs: [profile['id']]);
+        }
         if (state == null) {
           await txn.insert('cloud_state', {'slot': 1, 'owner': subject, 'enabled': 1});
         } else {
@@ -213,7 +238,7 @@ class CloudSync {
       final subject = identity['sub']!;
       if (state['owner'] != subject) { status.value = 'cloud.account'; return; }
       final token = identity['token']!;
-      final base = Map<String, dynamic>.from(jsonDecode(state['baseline'] as String) as Map);
+      final base = personalSnapshot(Map<String, dynamic>.from(jsonDecode(state['baseline'] as String) as Map), subject);
       final (local, deleted) = await db.transaction((txn) async =>
           (await _snapshot(txn), await _deletedIds(txn)));
       // Optimistic server revision protects concurrent devices. Retry a
@@ -221,7 +246,8 @@ class CloudSync {
       final remoteResponse = await _request('GET', token);
       final remote = Map<String, dynamic>.from(remoteResponse['records'] as Map);
       final revision = remoteResponse['revision'] as int;
-      final merged = mergeCloudRecords(base, local, remote, deletedMeasurementIds: deleted);
+      final merged = personalSnapshot(mergeCloudRecords(base, personalSnapshot(local, subject),
+          personalSnapshot(remote, subject), deletedMeasurementIds: deleted), subject);
       if (!enabled.value) return;
       if (canonicalJson(merged) != canonicalJson(remote)) {
         await _request('PUT', token, {'revision': revision, 'records': merged});
@@ -234,8 +260,8 @@ class CloudSync {
         final current = await _state(txn);
         if (current?['owner'] != subject || current?['enabled'] != 1 || !enabled.value) return;
         final latest = await _snapshot(txn);
-        final rebased = mergeCloudRecords(local, latest, merged,
-            deletedMeasurementIds: await _deletedIds(txn));
+        final rebased = personalSnapshot(mergeCloudRecords(local, latest, merged,
+            deletedMeasurementIds: await _deletedIds(txn)), subject);
         changed = canonicalJson(latest) != canonicalJson(rebased);
         if (changed) await _apply(txn, rebased);
         await txn.update('cloud_state', {'baseline': canonicalJson(merged)}, where: 'slot = 1');

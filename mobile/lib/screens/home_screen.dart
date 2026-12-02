@@ -34,6 +34,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _hasSaved = true;
   int _loadGeneration = 0;
   bool _weighRequested = false;
+  bool _guestMode = false;
 
   @override
   void initState() {
@@ -119,30 +120,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final db = DatabaseHelper.instance;
     final weightKg = state.weightKg!;
     final measuredAt = DateTime.now();
-    var owner = _user!;
-    final recent = await db.getMeasurements(owner['id'] as int, limit: 3);
-    final weights = recent.map((m) => (m['weight_kg'] as num).toDouble()).toList()..sort();
-    if (weights.isNotEmpty) {
-      final baseline = (weights[(weights.length - 1) ~/ 2] + weights[weights.length ~/ 2]) / 2;
-      if ((weightKg - baseline).abs() >= 5) {
-        final profiles = await db.getUsers();
-        if (!mounted) return;
-        final selected = await showDialog<Map<String, dynamic>>(context: context,
-          barrierDismissible: false,
-          builder: (context) => SimpleDialog(
-            title: Text(I18nService.t('weigh.owner').replaceAll('{kg}', weightKg.toStringAsFixed(2))),
-            children: [
-              for (final profile in profiles)
-                SimpleDialogOption(onPressed: () => Navigator.pop(context, profile),
-                    child: Text(profile['name'] as String)),
-              SimpleDialogOption(onPressed: () => Navigator.pop(context),
-                  child: Text(I18nService.t('common.cancel'))),
-            ],
-          ));
-        if (selected == null) return;
-        owner = selected;
-      }
-    }
+    final owner = _user!;
     final userId = owner['id'] as int;
     final heightCm = (owner['height_cm'] as num).toDouble();
     final age = (owner['age'] as num).toInt();
@@ -200,6 +178,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  Future<void> _showGuestResult(BleState state) async {
+    // A guest session never enters _saveMeasurement, SQLite, D1 or HealthKit.
+    await ref.read(bleServiceProvider).stopScan();
+    if (!mounted || state.weightKg == null) return;
+    await showDialog<void>(context: context, builder: (context) => AlertDialog(
+      title: Text(I18nService.t('guest.title')),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.monitor_weight_outlined, size: 48, color: AppColors.blue),
+        const SizedBox(height: 12),
+        Text('${state.weightKg!.toStringAsFixed(2)} kg', style: TextStyle(
+          fontSize: 34, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+        const SizedBox(height: 8),
+        Text(I18nService.t('guest.private'), textAlign: TextAlign.center),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(context),
+        child: Text(I18nService.t('guest.done')))],
+    ));
+  }
+
+  void _beginWeigh({required bool guest}) {
+    if (_weighRequested || _saving || (!guest && _user == null)) return;
+    setState(() { _guestMode = guest; _hasSaved = false; _weighRequested = true; });
+    unawaited(ref.read(bleServiceProvider).startScan());
+  }
+
   String _greeting() {
     final hour = DateTime.now().hour;
     if (hour < 12) return I18nService.t('overview.greeting_morning');
@@ -214,15 +217,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.listen<AsyncValue<BleState>>(bleStateProvider, (previous, next) {
       next.whenData((state) {
         if (state.status == BleStatus.complete && _weighRequested && !_hasSaved) {
+          final guest = _guestMode;
           _weighRequested = false;
           _hasSaved = true;
           setState(() => _saving = true);
-          _saveMeasurement(state).whenComplete(() {
-            if (mounted) setState(() => _saving = false);
+          (guest ? _showGuestResult(state) : _saveMeasurement(state)).catchError((Object e) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(I18nService.t('common.error'))));
+          }).whenComplete(() {
+            if (mounted) setState(() { _saving = false; _guestMode = false; });
           });
         }
         if (state.status == BleStatus.error || state.status == BleStatus.idle) {
-          _weighRequested = false;
+          if (_weighRequested && mounted) setState(() => _weighRequested = false);
         }
       });
     });
@@ -237,7 +244,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     if (_user == null) {
-      return _buildNoProfile(context);
+      return _buildNoProfile(context, bleState);
     }
 
     return Scaffold(
@@ -285,6 +292,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 // Weigh Now Button
                 _buildWeighButton(bleState),
+                const SizedBox(height: 10),
+                _buildGuestButton(bleState),
                 SizedBox(height: 16),
 
                 // Goal Card (show even without measurements)
@@ -343,7 +352,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           tooltip: I18nService.t('settings.title'),
           icon: Icon(Icons.settings_outlined, color: AppColors.blue, size: 27),
           onPressed: _saving ? null : () async {
-            _weighRequested = false;
+            setState(() { _weighRequested = false; _guestMode = false; });
             await ref.read(bleServiceProvider).stopScan();
             if (!mounted) return;
             await context.push('/settings');
@@ -373,14 +382,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
-  Widget _buildNoProfile(BuildContext context) {
+  Widget _buildNoProfile(BuildContext context, AsyncValue<BleState> bleState) {
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       body: SafeArea(
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: EdgeInsets.all(32),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 ClipRRect(
@@ -414,9 +424,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () async {
-                      await context.push('/profile');
-                      _loadData();
+                    onPressed: _saving || _weighRequested ? null : () async {
+                      await context.push('/settings');
+                      if (mounted) await _loadData();
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.blue,
@@ -435,6 +445,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                _buildGuestButton(bleState),
               ],
             ),
           ),
@@ -505,7 +517,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     int? rssi;
     bool searching = false;
 
-    bleState.whenData((state) {
+    if (!_guestMode) bleState.whenData((state) {
       rssi = state.rssi;
       switch (state.status) {
         case BleStatus.found:
@@ -546,13 +558,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
-            onPressed: isDisabled || _saving
-                ? null
-                : () {
-                    _hasSaved = false;
-                    _weighRequested = true;
-                    unawaited(ref.read(bleServiceProvider).startScan());
-                  },
+            onPressed: isDisabled || _saving || _weighRequested
+                ? null : () => _beginWeigh(guest: false),
             style: ElevatedButton.styleFrom(
               backgroundColor: bgColor,
               foregroundColor: Colors.white,
@@ -595,6 +602,56 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
       ],
     );
+  }
+
+  Widget _buildGuestButton(AsyncValue<BleState> bleState) {
+    var label = I18nService.t('guest.weigh');
+    int? rssi;
+    if (_guestMode) {
+      bleState.whenData((state) {
+        rssi = state.rssi;
+        switch (state.status) {
+          case BleStatus.scanning:
+          case BleStatus.found:
+            label = I18nService.t('overview.step_on_scale');
+            break;
+          case BleStatus.measuring:
+          case BleStatus.stable:
+          case BleStatus.complete:
+            label = I18nService.t('overview.measuring').replaceAll(
+              '{weight}', state.weightKg?.toStringAsFixed(2) ?? '...');
+            break;
+          case BleStatus.error:
+            label = I18nService.t(state.errorMessage ?? 'common.error');
+            break;
+          default:
+            break;
+        }
+      });
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      OutlinedButton.icon(
+        key: const ValueKey('guest-weigh-button'),
+        onPressed: _saving || _weighRequested ? null : () => _beginWeigh(guest: true),
+        icon: const Icon(Icons.person_outline),
+        label: Text(label, textAlign: TextAlign.center),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.blue,
+          padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
+          side: BorderSide(color: AppColors.blue),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+      ),
+      if (_guestMode && _weighRequested)
+        Text('BLE ${rssi == null ? "…" : "$rssi dBm"}',
+          textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+      Text(I18nService.t('guest.private'), textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+      if (_guestMode && _weighRequested)
+        TextButton(onPressed: () async {
+          setState(() { _weighRequested = false; _guestMode = false; });
+          await ref.read(bleServiceProvider).stopScan();
+        }, child: Text(I18nService.t('common.cancel'))),
+    ]);
   }
 
   Widget _buildQuickActions() {

@@ -26,12 +26,13 @@ class DatabaseHelper {
     final path = join(dbPath, fileName);
     return openDatabase(
       path,
-      version: 5,
+      version: 6,
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await _createHealthTables(db);
         if (oldVersion < 3) await _addTracking(db);
         if (oldVersion < 4) await _addCloudSync(db);
         if (oldVersion < 5) await _addHistoryDeletionGuard(db);
+        if (oldVersion < 6) await _singleProfile(db, resetLegacy: true);
       },
       onCreate: _createDB,
     );
@@ -135,6 +136,7 @@ class DatabaseHelper {
     await _addTracking(db);
     await _addCloudSync(db);
     await _addHistoryDeletionGuard(db);
+    await _singleProfile(db, resetLegacy: false);
 
     // Indexes for common queries
     await db.execute(
@@ -176,6 +178,18 @@ class DatabaseHelper {
   Future<void> _addHistoryDeletionGuard(Database db) async {
     await db.execute('ALTER TABLE users ADD COLUMN history_cleared_ms INTEGER NOT NULL DEFAULT 0');
     await db.execute('CREATE TABLE cloud_deleted_measurements (sync_id TEXT PRIMARY KEY)');
+  }
+
+  Future<void> _singleProfile(Database db, {required bool resetLegacy}) async {
+    if (resetLegacy) {
+      // Explicit product migration: old family profiles are not reassigned.
+      for (final table in ['health_pending', 'health_profile', 'fasting_sessions',
+          'goals', 'measurements', 'users', 'cloud_deleted_measurements', 'cloud_state']) {
+        await db.delete(table);
+      }
+    }
+    await db.execute('ALTER TABLE users ADD COLUMN personal_profile INTEGER NOT NULL DEFAULT 1 CHECK(personal_profile = 1)');
+    await db.execute('CREATE UNIQUE INDEX idx_single_personal_profile ON users ((1))');
   }
 
   Future<({double? current, double? previous})> weeklyTrend(int userId) async {
@@ -233,7 +247,7 @@ class DatabaseHelper {
 
   Future<int> insertUser(Map<String, dynamic> user) async {
     final db = await database;
-    return db.insert('users', user);
+    return db.insert('users', {...user, 'personal_profile': 1, 'is_active': 1});
   }
 
   Future<List<Map<String, dynamic>>> getUsers() async {
@@ -266,7 +280,7 @@ class DatabaseHelper {
       // Activate the chosen user
       await txn.update(
         'users',
-        {'is_active': 1, 'updated_at': DateTime.now().toIso8601String()},
+        {'is_active': 1},
         where: 'id = ?',
         whereArgs: [userId],
       );

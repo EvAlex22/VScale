@@ -140,7 +140,7 @@ class BodyTypeAnimal extends StatelessWidget {
           decoration: BoxDecoration(
             color: highlight
                 ? AppColors.blue
-                : Color.alphaBlend(AppColors.blue.withValues(alpha: AppColors.dark ? .12 : .07), AppColors.bgCard),
+                : AppColors.bgCard,
             borderRadius: BorderRadius.circular(12),
           ),
           child: animal == null
