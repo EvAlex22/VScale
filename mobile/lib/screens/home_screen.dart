@@ -599,22 +599,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         SizedBox(width: 12),
         _actionBtn(
-          icon: Icons.person_outline,
-          label: I18nService.t('overview.quick_profile'),
+          icon: Icons.manage_accounts_outlined,
+          label: I18nService.t('combined.short'),
           onTap: () async {
             await context.push('/profile');
             _loadData();
           },
         ),
-        SizedBox(width: 12),
-        _actionBtn(
-          icon: Icons.settings_outlined,
-          label: I18nService.t('overview.quick_settings'),
-          onTap: () async {
-            await context.push('/settings');
-            _loadData();
-          },
-        ),
+
       ],
     );
   }

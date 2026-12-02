@@ -11,7 +11,6 @@ import 'screens/composition_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/comparison_screen.dart';
 import 'screens/profile_screen.dart';
-import 'screens/settings_screen.dart';
 
 final _router = GoRouter(
   initialLocation: '/',
@@ -38,7 +37,7 @@ final _router = GoRouter(
       },
     ),
     GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
-    GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
+    GoRoute(path: '/settings', redirect: (_, __) => '/profile'),
   ],
 );
 
