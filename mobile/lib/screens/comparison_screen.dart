@@ -345,7 +345,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
 
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'BioScale - ${I18nService.t('comparison.title')}',
+        text: 'VScale - ${I18nService.t('comparison.title')}',
       );
     } catch (e) {
       debugPrint('Share error: $e');

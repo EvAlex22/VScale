@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import '../widgets/health_export_card.dart';
+import '../services/cloud_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -43,6 +44,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final account = await _google.invokeMapMethod<String, String>('signIn');
         if (mounted) setState(() => _account = account);
       } else {
+        await CloudSync.instance.disable();
         await _google.invokeMethod<void>('signOut');
         if (mounted) setState(() => _account = null);
       }
@@ -55,6 +57,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       body: SafeArea(
@@ -91,14 +94,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
               _sectionLabel(I18nService.t('appearance.title')),
               _buildCard([
-                SegmentedButton<ThemeMode>(
-                  segments: [
-                    ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.settings_brightness), label: Text(I18nService.t('appearance.system'))),
-                    ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined), label: Text(I18nService.t('appearance.light'))),
-                    ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined), label: Text(I18nService.t('appearance.dark'))),
-                  ],
-                  selected: {AppTheme.mode.value},
-                  onSelectionChanged: (value) => AppTheme.setMode(value.first),
+                ValueListenableBuilder<ThemeMode>(
+                  valueListenable: AppTheme.mode,
+                  builder: (context, mode, _) => Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final option in [
+                        (ThemeMode.system, Icons.settings_brightness, 'appearance.system'),
+                        (ThemeMode.light, Icons.light_mode_outlined, 'appearance.light'),
+                        (ThemeMode.dark, Icons.dark_mode_outlined, 'appearance.dark'),
+                      ])
+                        ChoiceChip(
+                          avatar: Icon(option.$2, size: 18),
+                          label: Text(I18nService.t(option.$3)),
+                          selected: mode == option.$1,
+                          onSelected: (_) => AppTheme.setMode(option.$1),
+                        ),
+                    ],
+                  ),
                 ),
               ]),
               SizedBox(height: 20),
@@ -161,6 +175,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _actionButton(_account == null ? I18nService.t('appearance.signin') : I18nService.t('appearance.signout'), Icons.account_circle_outlined, _toggleGoogle),
                 ]),
                 SizedBox(height: 20),
+                if (Platform.isIOS) ...[
+                  _buildCard([_CloudCard()]),
+                  const SizedBox(height: 20),
+                ],
                 _buildCard([HealthExportCard()]),
                 SizedBox(height: 20),
               ],
@@ -216,7 +234,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionLabel(I18nService.t('settings.about')),
               _buildCard([
                 Text(
-                  'VScale v1.4.0',
+                  'VScale v1.7.0',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -348,6 +366,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final user = await db.getActiveUser();
     if (user != null) {
       await db.clearHistory(user['id'] as int);
+      await CloudSync.instance.sync();
       _showMessage(I18nService.t('settings.history_cleared'), true);
     }
   }
@@ -359,6 +378,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       destructive: true,
     );
     if (confirmed != true) return;
+    await CloudSync.instance.disable();
     await DatabaseHelper.instance.deleteAllData();
     _showMessage(I18nService.t('settings.all_deleted'), true);
   }
@@ -395,4 +415,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() => _message = null);
     });
   }
+}
+
+
+class _CloudCard extends StatelessWidget {
+  static final cloud = CloudSync.instance;
+
+  Future<void> _toggle(BuildContext context) async {
+    if (cloud.enabled.value) {
+      await cloud.disable();
+      return;
+    }
+    final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(I18nService.t('cloud.title')),
+      content: Text(I18nService.t('cloud.consent')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false),
+          child: Text(I18nService.t('common.cancel'))),
+        TextButton(onPressed: () => Navigator.pop(ctx, true),
+          child: Text(I18nService.t('cloud.enable'))),
+      ],
+    ));
+    if (accepted == true) await cloud.enable();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: cloud.enabled,
+    builder: (context, enabled, _) => ValueListenableBuilder<String>(
+      valueListenable: cloud.status,
+      builder: (context, status, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(contentPadding: EdgeInsets.zero,
+            secondary: Icon(Icons.cloud_outlined, color: AppColors.blue),
+            title: Text(I18nService.t('cloud.title')),
+            subtitle: Text(I18nService.t(status)),
+            value: enabled,
+            onChanged: status == 'cloud.syncing' ? null : (_) => _toggle(context)),
+          if (enabled)
+            TextButton.icon(onPressed: status == 'cloud.syncing' ? null : cloud.sync,
+              icon: const Icon(Icons.sync), label: Text(I18nService.t('cloud.now'))),
+        ],
+      ),
+    ),
+  );
 }

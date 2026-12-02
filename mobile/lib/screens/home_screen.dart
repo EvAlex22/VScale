@@ -1,4 +1,6 @@
 import '../services/health_export.dart';
+import '../services/cloud_sync.dart';
+import 'dart:async';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +38,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _loadData();
     _exportPending();
+    CloudSync.instance.dataVersion.addListener(_cloudChanged);
+  }
+
+  void _cloudChanged() { if (mounted) unawaited(_loadData()); }
+
+  @override
+  void dispose() {
+    CloudSync.instance.dataVersion.removeListener(_cloudChanged);
+    super.dispose();
   }
 
   Future<void> _exportPending() async {
@@ -169,6 +180,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     };
 
     final newId = await db.insertMeasurement(measurement);
+    unawaited(CloudSync.instance.sync());
     await _exportPending();
 
     await _loadData();
@@ -361,7 +373,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 _languagePicker(),
                 SizedBox(height: 24),
                 Text(
-                  'BioScale',
+                  'VScale',
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w800,
@@ -387,7 +399,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.blue,
-                      foregroundColor: Colors.white,
+                      foregroundColor: AppColors.onBlue,
                       padding: EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -469,10 +481,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     Color bgColor = AppColors.blue;
     bool isDisabled = false;
     bool isComplete = false;
+    int? rssi;
+    bool searching = false;
 
     bleState.whenData((state) {
+      rssi = state.rssi;
       switch (state.status) {
+        case BleStatus.found:
         case BleStatus.scanning:
+          searching = true;
           label = I18nService.t('overview.step_on_scale');
           bgColor = AppColors.purple;
           isDisabled = true;
@@ -495,7 +512,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           isComplete = true;
           break;
         case BleStatus.error:
-          label = state.errorMessage ?? I18nService.t('common.error');
+          label = I18nService.t(state.errorMessage ?? 'common.error');
           bgColor = AppColors.red;
           break;
         default:
@@ -525,16 +542,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               elevation: 4,
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                letterSpacing: 0.5,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (isDisabled || isComplete) ...[
+                  _BleSignal(rssi: rssi, searching: searching),
+                  const SizedBox(width: 12),
+                ],
+                Flexible(child: Text(label, textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w800,
+                    fontSize: 16, letterSpacing: 0.5))),
+              ],
             ),
           ),
         ),
+        if (searching && rssi == null)
+          Padding(padding: const EdgeInsets.only(top: 4), child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(minHeight: 2, color: AppColors.blue,
+              backgroundColor: AppColors.blueLight))),
         if (!isDisabled && !isComplete)
           Padding(
             padding: EdgeInsets.only(top: 6),
@@ -631,6 +657,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _BleSignal extends StatelessWidget {
+  const _BleSignal({required this.rssi, required this.searching});
+  final int? rssi;
+  final bool searching;
+  @override
+  Widget build(BuildContext context) {
+    final count = BleService.signalBars(rssi);
+    return Semantics(
+      label: rssi == null ? 'BLE' : 'BLE $rssi dBm',
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(height: 22, child: Row(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < 4; i++)
+              AnimatedContainer(duration: const Duration(milliseconds: 240),
+                margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                width: 5, height: 7.0 + i * 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: i < count ? 1 : .27),
+                  borderRadius: BorderRadius.circular(2))),
+          ],
+        )),
+        const SizedBox(height: 3),
+        Text(rssi == null ? (searching ? 'BLE…' : 'BLE') : '$rssi dBm',
+          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+      ]),
     );
   }
 }

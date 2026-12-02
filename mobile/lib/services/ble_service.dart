@@ -23,6 +23,7 @@ class BleState {
   final bool isFinalBia;
   final String? deviceName;
   final String? errorMessage;
+  final int? rssi;
 
   const BleState({
     this.status = BleStatus.idle,
@@ -32,6 +33,7 @@ class BleState {
     this.isFinalBia = false,
     this.deviceName,
     this.errorMessage,
+    this.rssi,
   });
 
   BleState copyWith({
@@ -42,6 +44,7 @@ class BleState {
     bool? isFinalBia,
     String? deviceName,
     String? errorMessage,
+    int? rssi,
   }) {
     return BleState(
       status: status ?? this.status,
@@ -51,6 +54,7 @@ class BleState {
       isFinalBia: isFinalBia ?? this.isFinalBia,
       deviceName: deviceName ?? this.deviceName,
       errorMessage: errorMessage ?? this.errorMessage,
+      rssi: rssi ?? this.rssi,
     );
   }
 
@@ -74,78 +78,116 @@ class BleService {
 
   BluetoothDevice? _connectedDevice;
   String? _deviceId;
+  int? _rssi;
+  int _session = 0;
+  bool _starting = false;
+  bool _connecting = false;
+  bool _broadcastSeen = false;
+  bool _active = false;
+  Timer? _rssiTimer;
+  Timer? _gattDelay;
+  Timer? _deadline;
+  Future<void>? _cleanup;
+  static int signalBars(int? rssi) => rssi == null ? 0 : rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -78 ? 2 : 1;
   late final _reading = ScaleReading((weight, impedance) {
     _emit(BleState(status: BleStatus.complete, weightKg: weight,
         impedance: impedance, isStable: true, isFinalBia: impedance != null,
-        deviceName: _currentState.deviceName));
+        deviceName: _currentState.deviceName, rssi: _rssi));
+    _deadline?.cancel();
+    _gattDelay?.cancel();
+    _rssiTimer?.cancel();
+    _active = false;
+    _cleanup = _stopRadio();
   });
   BleState _currentState = const BleState();
 
   // ── Public API ─────────────────────────────────────────────────────────
 
-  /// Start scanning for compatible Chipsea / OKOK scales.
   Future<void> startScan() async {
+    if (_starting || (_active && _currentState.status != BleStatus.complete)) return;
+    _starting = true;
+    final session = ++_session;
+    _active = false;
+    _emit(const BleState(status: BleStatus.scanning));
     try {
-      await stopScan();
-      // Check adapter state
-      final adapterState = await FlutterBluePlus.adapterState.first;
-      if (adapterState != BluetoothAdapterState.on) {
-        _emit(const BleState(
-          status: BleStatus.error,
-          errorMessage: 'Bluetooth is not enabled.',
-        ));
+      final adapter = await FlutterBluePlus.adapterState
+          .where((s) => s != BluetoothAdapterState.unknown &&
+              s != BluetoothAdapterState.turningOn &&
+              s != BluetoothAdapterState.turningOff)
+          .first.timeout(const Duration(seconds: 8));
+      if (session != _session) return;
+      if (adapter != BluetoothAdapterState.on) {
+        _emit(const BleState(status: BleStatus.error, errorMessage: 'ble.adapter_off'));
         return;
       }
-
-      _emit(const BleState(status: BleStatus.scanning));
-
-      // Stop any ongoing scan
-      await FlutterBluePlus.stopScan();
-
-      // Listen to scan results
-      _scanSubscription?.cancel();
-      _scanSubscription = FlutterBluePlus.onScanResults.listen(
-        _onScanResults,
-        onError: (Object error) {
-          debugPrint('BleService scan error: $error');
-          _emit(BleState(
-            status: BleStatus.error,
-            errorMessage: error.toString(),
-          ));
-        },
-      );
-
-      // Begin scanning
-      await FlutterBluePlus.startScan(
-        timeout: const Duration(seconds: 30),
-        continuousUpdates: true,
-      );
+      await _cleanup;
+      await _stopRadio();
+      if (session != _session) return;
+      _reading.reset();
+      _deviceId = null;
+      _rssi = null;
+      _broadcastSeen = false;
+      _connecting = false;
+      _active = true;
+      _deadline = Timer(const Duration(seconds: 45), () {
+        if (session != _session || !_active || _currentState.status == BleStatus.complete) return;
+        _active = false;
+        _reading.reset();
+        _emit(const BleState(status: BleStatus.error, errorMessage: 'ble.timeout'));
+        unawaited(_stopRadio());
+      });
+      await _scan(session);
     } catch (e) {
-      _emit(BleState(
-        status: BleStatus.error,
-        errorMessage: e.toString(),
-      ));
+      if (session == _session) {
+        debugPrint('BLE scan setup: ${e.runtimeType}');
+        _active = false;
+        _deadline?.cancel();
+        _emit(const BleState(status: BleStatus.error, errorMessage: 'ble.scan_failed'));
+        await _stopRadio();
+      }
+    } finally {
+      _starting = false;
     }
   }
 
-  /// Stop scanning and disconnect any connected device.
-  Future<void> stopScan() async {
-    await FlutterBluePlus.stopScan();
+  Future<void> _scan(int session) async {
+    await _scanSubscription?.cancel();
+    _scanSubscription = FlutterBluePlus.onScanResults.listen((results) {
+      if (_active && session == _session) _onScanResults(results);
+    }, onError: (Object error) {
+      debugPrint('BLE scan stream: ${error.runtimeType}');
+    });
+    await FlutterBluePlus.startScan(continuousUpdates: true);
+  }
+
+  Future<void> _stopRadio() async {
+    _gattDelay?.cancel();
+    _rssiTimer?.cancel();
     await _scanSubscription?.cancel();
     _scanSubscription = null;
+    if (FlutterBluePlus.isScanningNow) {
+      try { await FlutterBluePlus.stopScan(); } catch (_) {}
+    }
     await _disconnect();
+  }
+
+  Future<void> stopScan() async {
+    ++_session;
+    _active = false;
+    _deadline?.cancel();
     _reading.reset();
+    await _stopRadio();
     _deviceId = null;
+    _rssi = null;
     _emit(const BleState(status: BleStatus.idle));
   }
 
-  /// Release all resources.
   void dispose() {
+    ++_session;
+    _active = false;
+    _deadline?.cancel();
     _reading.reset();
-    _scanSubscription?.cancel();
-    _connectionSubscription?.cancel();
-    _cancelCharSubscriptions();
-    _connectedDevice?.disconnect();
+    unawaited(_stopRadio());
     _stateController.close();
   }
 
@@ -165,6 +207,9 @@ class BleService {
             BleBroadcastDecoder.decodeOkokBroadcast(companyId, bytes);
         if (broadcast != null) {
           _deviceId = id;
+          _broadcastSeen = true;
+          _gattDelay?.cancel();
+          _rssi = result.rssi;
           _handleBroadcast(broadcast, result.device);
           return;
         }
@@ -172,9 +217,20 @@ class BleService {
 
       // 2) Check device name for GATT connection
       final name = result.advertisementData.advName;
-      if (_deviceId == null && name.isNotEmpty && _matchesPrefix(name)) {
+      if (name.isNotEmpty && _matchesPrefix(name) && !_broadcastSeen) {
         _deviceId = id;
-        _onDeviceFound(result.device, name);
+        _rssi = result.rssi;
+        if (_currentState.status == BleStatus.scanning || _currentState.status == BleStatus.found) {
+          _emit(BleState(status: BleStatus.found, deviceName: name, rssi: _rssi));
+        }
+        if (!_connecting && !(_gattDelay?.isActive ?? false)) {
+          final session = _session;
+          _gattDelay = Timer(const Duration(milliseconds: 1800), () {
+            if (_active && session == _session && !_broadcastSeen) {
+              unawaited(_onDeviceFound(result.device, name, session));
+            }
+          });
+        }
         return;
       }
     }
@@ -197,42 +253,63 @@ class BleService {
       isStable: broadcast.isStable,
       isFinalBia: broadcast.isFinalBia,
       deviceName: deviceName,
+      rssi: _rssi,
     ));
   }
 
   // ── GATT connection ────────────────────────────────────────────────────
 
-  Future<void> _onDeviceFound(BluetoothDevice device, String name) async {
-    _emit(BleState(status: BleStatus.found, deviceName: name));
-
-    // Stop scanning before connecting
-    await FlutterBluePlus.stopScan();
-    await _scanSubscription?.cancel();
-    _scanSubscription = null;
-
+  Future<void> _onDeviceFound(BluetoothDevice device, String name, int session) async {
+    if (_connecting || !_active || session != _session) return;
+    _connecting = true;
     try {
+      if (FlutterBluePlus.isScanningNow) await FlutterBluePlus.stopScan();
+      await _scanSubscription?.cancel();
+      _scanSubscription = null;
+      if (!_active || session != _session) return;
       _connectedDevice = device;
-
-      // Monitor connection state
-      _connectionSubscription?.cancel();
-      _connectionSubscription =
-          device.connectionState.listen((state) async {
-        if (state == BluetoothConnectionState.disconnected) {
-          debugPrint('BleService: device disconnected');
+      await device.connect(timeout: const Duration(seconds: 8));
+      if (!_active || session != _session) return;
+      await _connectionSubscription?.cancel();
+      var seenConnected = device.isConnected;
+      _connectionSubscription = device.connectionState.listen((state) {
+        if (state == BluetoothConnectionState.connected) seenConnected = true;
+        if (seenConnected && state == BluetoothConnectionState.disconnected &&
+            _active && session == _session && _currentState.status != BleStatus.complete) {
+          _rssiTimer?.cancel();
           _cancelCharSubscriptions();
+          if (_currentState.status != BleStatus.stable) unawaited(_resumeScan(session));
         }
       });
-
-      await device.connect(timeout: const Duration(seconds: 10));
       await _discoverAndSubscribe(device);
+      if (!_active || session != _session) return;
+      _rssiTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+        if (!_active || session != _session || !device.isConnected || _currentState.status == BleStatus.complete) return;
+        try {
+          final signal = await device.readRssi();
+          if (_active && session == _session) {
+            _rssi = signal;
+            _emit(_currentState.copyWith(rssi: signal));
+          }
+        } catch (_) {}
+      });
     } catch (e) {
-      debugPrint('BleService connect error: $e');
-      _emit(BleState(
-        status: BleStatus.error,
-        deviceName: name,
-        errorMessage: 'Connection failed: $e',
-      ));
+      debugPrint('BLE GATT fallback: ${e.runtimeType}');
+      if (_active && session == _session) await _resumeScan(session);
+    } finally {
+      _connecting = false;
     }
+  }
+
+  Future<void> _resumeScan(int session) async {
+    if (!_active || session != _session || _currentState.status == BleStatus.complete) return;
+    await _disconnect();
+    if (!_active || session != _session) return;
+    _reading.reset();
+    _deviceId = null;
+    _rssi = null;
+    _emit(const BleState(status: BleStatus.scanning));
+    try { await _scan(session); } catch (_) {}
   }
 
   Future<void> _discoverAndSubscribe(BluetoothDevice device) async {
@@ -321,7 +398,7 @@ class BleService {
     if (_currentState.status == BleStatus.complete || _deviceId == null) return;
     final weight = state.weightKg;
     if (weight == null || weight <= 0) return;
-    _emit(state.copyWith(status: state.isStable ? BleStatus.stable : BleStatus.measuring));
+    _emit(state.copyWith(status: state.isStable ? BleStatus.stable : BleStatus.measuring, rssi: _rssi));
     _reading.receive(weight, stable: state.isStable, impedance: state.impedance);
   }
 
@@ -344,11 +421,11 @@ class BleService {
   }
 
   Future<void> _disconnect() async {
-    _connectionSubscription?.cancel();
+    await _connectionSubscription?.cancel();
     _connectionSubscription = null;
     _cancelCharSubscriptions();
     try {
-      await _connectedDevice?.disconnect();
+      if (_connectedDevice?.isConnected == true) await _connectedDevice?.disconnect();
     } catch (_) {}
     _connectedDevice = null;
   }
