@@ -9,8 +9,10 @@ final bleServiceProvider = Provider((ref) {
   ref.onDispose(service.dispose);
   return service;
 });
-final bleStateProvider = StreamProvider<BleState>((ref) {
-  return ref.watch(bleServiceProvider).stateStream;
+final bleStateProvider = StreamProvider<BleState>((ref) async* {
+  final service = ref.watch(bleServiceProvider);
+  yield service.currentState;
+  yield* service.stateStream;
 });
 
 // Database

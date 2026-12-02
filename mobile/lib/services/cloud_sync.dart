@@ -25,17 +25,71 @@ class CloudConflict implements Exception {
   const CloudConflict();
 }
 
-/// Missing records are deletions relative to the last acknowledged snapshot.
-/// Divergent edits to the same record are not overwritten automatically.
-CloudRecords mergeCloudRecords(CloudRecords base, CloudRecords local, CloudRecords remote) {
+/// The explicit history cutoff is monotonic across devices. It survives an
+/// empty history, interrupted sync, and cloud snapshots from older clients.
+int _cutoff(dynamic record) {
+  if (record is! Map || record['kind'] != 'users') return 0;
+  final data = record['data'];
+  final value = data is Map ? data['history_cleared_ms'] : null;
+  return value is int && value > 0 ? value : 0;
+}
+
+Map<String, dynamic> _userData(dynamic record) =>
+    Map<String, dynamic>.from(record['data'] as Map);
+
+dynamic _mergeRecord(dynamic base, dynamic local, dynamic remote) {
+  final b = canonicalJson(base), l = canonicalJson(local), r = canonicalJson(remote);
+  if (l != b && r != b && l != r) throw const CloudConflict();
+  return l != b ? local : remote;
+}
+
+dynamic _mergeUser(dynamic base, dynamic local, dynamic remote) {
+  if (local == null || remote == null || base == null) {
+    final result = _mergeRecord(base, local, remote);
+    if (result == null) return null;
+    return {'kind': 'users', 'data': {..._userData(result),
+      'history_cleared_ms': [_cutoff(base), _cutoff(local), _cutoff(remote)].reduce((a,b) => a > b ? a : b)}};
+  }
+  final b = _userData(base), l = _userData(local), r = _userData(remote);
+  final data = <String,dynamic>{};
+  for (final key in {...b.keys, ...l.keys, ...r.keys}) {
+    if (key == 'history_cleared_ms') continue;
+    data[key] = _mergeRecord(b[key], l[key], r[key]);
+  }
+  data['history_cleared_ms'] = [_cutoff(base), _cutoff(local), _cutoff(remote)].reduce((a,b) => a > b ? a : b);
+  return {'kind':'users','data':data};
+}
+
+bool _isMeasurement(dynamic value) => value is Map && value['kind'] == 'measurements';
+bool _isUser(dynamic value) => value is Map && value['kind'] == 'users';
+
+bool _beforeClear(dynamic record, CloudRecords users) {
+  if (!_isMeasurement(record)) return false;
+  final data = record['data'] as Map;
+  final cutoff = _cutoff(users[data['owner']]);
+  if (cutoff == 0) return false;
+  final time = DateTime.tryParse(data['measured_at']?.toString() ?? '');
+  return time != null && time.millisecondsSinceEpoch <= cutoff;
+}
+
+/// Three-way merge. Explicit deletes win over stale measurement snapshots;
+/// other divergent edits are never silently overwritten.
+CloudRecords mergeCloudRecords(CloudRecords base, CloudRecords local, CloudRecords remote,
+    {Set<String> deletedMeasurementIds = const {}}) {
   final merged = <String, dynamic>{};
-  for (final id in {...base.keys, ...local.keys, ...remote.keys}) {
-    final b = canonicalJson(base[id]), l = canonicalJson(local[id]), r = canonicalJson(remote[id]);
-    if (l != b && r != b && l != r) throw const CloudConflict();
-    final item = l != b ? local[id] : remote[id];
+  final ids = {...base.keys, ...local.keys, ...remote.keys};
+  bool userId(String id) => [base[id],local[id],remote[id]].any(_isUser);
+  for (final id in ids.where(userId)) {
+    final item = _mergeUser(base[id], local[id], remote[id]);
     if (item != null) merged[id] = item;
   }
-  // A parent deletion concurrent with a new child must not silently discard it.
+  for (final id in ids.where((id) => !userId(id))) {
+    final candidates = [base[id],local[id],remote[id]];
+    if (candidates.any(_isMeasurement) &&
+        (deletedMeasurementIds.contains(id) || candidates.any((r) => _beforeClear(r, merged)))) continue;
+    final item = _mergeRecord(base[id],local[id],remote[id]);
+    if (item != null) merged[id] = item;
+  }
   for (final record in merged.values) {
     final item = record as Map;
     if (item['kind'] != 'users') {
@@ -61,7 +115,7 @@ class CloudSync {
   // Local IDs, BLE identifiers and Apple Health export state stay on-device.
   static const _fields = {
     'users': ['name','sex','age','height_cm','waist_cm','hip_cm','activity_level',
-      'created_at','updated_at','language','google_id'],
+      'created_at','updated_at','language','google_id','history_cleared_ms'],
     'measurements': ['measured_at','weight_kg','impedance','bmi','body_fat_percent',
       'muscle_mass_percent','body_water_percent','bone_mass_kg','visceral_fat','bmr','tdee',
       'metabolic_age','protein_percent','fat_free_mass_kg','smm_kg','lbm_kg','impedance_index',
@@ -124,6 +178,14 @@ class CloudSync {
     status.value = 'cloud.disabled';
   }
 
+  void localChanged() {
+    dataVersion.value++;
+    unawaited(sync());
+  }
+
+  Future<Set<String>> _deletedIds(DatabaseExecutor db) async =>
+      (await db.query('cloud_deleted_measurements')).map((r) => r['sync_id'] as String).toSet();
+
   Future<void> sync() {
     if (!Platform.isIOS || !enabled.value) return Future.value();
     if (_running != null) { _again = true; return _running!; }
@@ -147,13 +209,14 @@ class CloudSync {
       if (state['owner'] != subject) { status.value = 'cloud.account'; return; }
       final token = identity['token']!;
       final base = Map<String, dynamic>.from(jsonDecode(state['baseline'] as String) as Map);
-      final local = await db.transaction(_snapshot);
+      final (local, deleted) = await db.transaction((txn) async =>
+          (await _snapshot(txn), await _deletedIds(txn)));
       // Optimistic server revision protects concurrent devices. Retry a
       // changed revision by reading the latest remote state on the next pass.
       final remoteResponse = await _request('GET', token);
       final remote = Map<String, dynamic>.from(remoteResponse['records'] as Map);
       final revision = remoteResponse['revision'] as int;
-      final merged = mergeCloudRecords(base, local, remote);
+      final merged = mergeCloudRecords(base, local, remote, deletedMeasurementIds: deleted);
       if (!enabled.value) return;
       if (canonicalJson(merged) != canonicalJson(remote)) {
         await _request('PUT', token, {'revision': revision, 'records': merged});
@@ -166,7 +229,8 @@ class CloudSync {
         final current = await _state(txn);
         if (current?['owner'] != subject || current?['enabled'] != 1 || !enabled.value) return;
         final latest = await _snapshot(txn);
-        final rebased = mergeCloudRecords(local, latest, merged);
+        final rebased = mergeCloudRecords(local, latest, merged,
+            deletedMeasurementIds: await _deletedIds(txn));
         changed = canonicalJson(latest) != canonicalJson(rebased);
         if (changed) await _apply(txn, rebased);
         await txn.update('cloud_state', {'baseline': canonicalJson(merged)}, where: 'slot = 1');

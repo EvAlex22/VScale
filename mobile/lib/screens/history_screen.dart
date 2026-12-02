@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:async';
+import '../services/cloud_sync.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -29,14 +31,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
+    CloudSync.instance.dataVersion.addListener(_reload);
     _loadData();
+  }
+
+  void _reload() { if (mounted) unawaited(_loadData()); }
+
+  @override
+  void dispose() {
+    CloudSync.instance.dataVersion.removeListener(_reload);
+    super.dispose();
   }
 
   Future<void> _loadData() async {
     final db = DatabaseHelper.instance;
     final user = await db.getActiveUser();
     if (user == null) {
-      setState(() => _loading = false);
+      if (mounted) setState(() { _user = null; _measurements = []; _selectedIds.clear(); _loading = false; });
       return;
     }
     final measurements = await db.getMeasurements(user['id'] as int);
@@ -45,7 +56,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final now = DateTime.now();
     _expandedGroups.add('${now.year}/${now.month.toString().padLeft(2, '0')}');
 
+    if (!mounted) return;
     setState(() {
+      _selectedIds.retainAll(measurements.map((m) => m['id'] as int));
       _user = user;
       _measurements = measurements;
       _loading = false;
@@ -795,6 +808,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
     if (confirmed == true) {
       await DatabaseHelper.instance.deleteMeasurement(id);
+      CloudSync.instance.localChanged();
+      if (!mounted) return;
       _selectedIds.remove(id);
       await _loadData();
     }

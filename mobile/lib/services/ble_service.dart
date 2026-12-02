@@ -81,6 +81,9 @@ class BleService {
   int? _rssi;
   int _session = 0;
   bool _starting = false;
+  bool _optionsSet = false;
+  bool _rssiReading = false;
+  final Set<String> _gattAttempted = {};
   bool _connecting = false;
   bool _broadcastSeen = false;
   bool _active = false;
@@ -88,7 +91,8 @@ class BleService {
   Timer? _gattDelay;
   Timer? _deadline;
   Future<void>? _cleanup;
-  static int signalBars(int? rssi) => rssi == null ? 0 : rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -78 ? 2 : 1;
+  static int? validRssi(int value) => value >= -127 && value < 0 ? value : null;
+  static int signalBars(int? rssi) => rssi == null || validRssi(rssi) == null ? 0 : rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -78 ? 2 : 1;
   late final _reading = ScaleReading((weight, impedance) {
     _emit(BleState(status: BleStatus.complete, weightKg: weight,
         impedance: impedance, isStable: true, isFinalBia: impedance != null,
@@ -110,11 +114,23 @@ class BleService {
     _active = false;
     _emit(const BleState(status: BleStatus.scanning));
     try {
-      final adapter = await FlutterBluePlus.adapterState
-          .where((s) => s != BluetoothAdapterState.unknown &&
-              s != BluetoothAdapterState.turningOn &&
-              s != BluetoothAdapterState.turningOff)
-          .first.timeout(const Duration(seconds: 8));
+      // Disable CoreBluetooth's automatic power alert before initializing the
+      // adapter. A genuine permission refusal still requires user action.
+      if (!_optionsSet) {
+        await FlutterBluePlus.setOptions(showPowerAlert: false);
+        _optionsSet = true;
+      }
+      BluetoothAdapterState? adapter;
+      try {
+        adapter = await FlutterBluePlus.adapterState
+            .where((s) => s == BluetoothAdapterState.on ||
+                s == BluetoothAdapterState.unauthorized ||
+                s == BluetoothAdapterState.unavailable)
+            .first.timeout(const Duration(seconds: 6));
+      } on TimeoutException {
+        adapter = await FlutterBluePlus.adapterState.first
+            .timeout(const Duration(seconds: 2));
+      }
       if (session != _session) return;
       if (adapter != BluetoothAdapterState.on) {
         _emit(const BleState(status: BleStatus.error, errorMessage: 'ble.adapter_off'));
@@ -127,6 +143,7 @@ class BleService {
       _deviceId = null;
       _rssi = null;
       _broadcastSeen = false;
+      _gattAttempted.clear();
       _connecting = false;
       _active = true;
       _deadline = Timer(const Duration(seconds: 45), () {
@@ -134,9 +151,18 @@ class BleService {
         _active = false;
         _reading.reset();
         _emit(const BleState(status: BleStatus.error, errorMessage: 'ble.timeout'));
-        unawaited(_stopRadio());
+        _cleanup = _stopRadio();
       });
-      await _scan(session);
+      // Transient CoreBluetooth errors during startup are not presented as
+      // connection failures. Retry scanning without creating a new session.
+      for (var attempt = 0; attempt < 3; attempt++) {
+        if (!_active || session != _session) return;
+        try { await _scan(session); break; }
+        catch (_) {
+          if (attempt == 2) rethrow;
+          await Future<void>.delayed(const Duration(milliseconds: 700));
+        }
+      }
     } catch (e) {
       if (session == _session) {
         debugPrint('BLE scan setup: ${e.runtimeType}');
@@ -157,7 +183,7 @@ class BleService {
     }, onError: (Object error) {
       debugPrint('BLE scan stream: ${error.runtimeType}');
     });
-    await FlutterBluePlus.startScan(continuousUpdates: true);
+    await FlutterBluePlus.startScan(continuousUpdates: true, oneByOne: true);
   }
 
   Future<void> _stopRadio() async {
@@ -176,6 +202,7 @@ class BleService {
     _active = false;
     _deadline?.cancel();
     _reading.reset();
+    await _cleanup;
     await _stopRadio();
     _deviceId = null;
     _rssi = null;
@@ -194,7 +221,7 @@ class BleService {
   // ── Scan handling ──────────────────────────────────────────────────────
 
   void _onScanResults(List<ScanResult> results) {
-    if (_currentState.status == BleStatus.complete) return;
+    if (!_active || _currentState.status == BleStatus.complete) return;
     for (final result in results.reversed) {
       final id = result.device.remoteId.str;
       if (_deviceId != null && _deviceId != id) continue;
@@ -209,21 +236,32 @@ class BleService {
           _deviceId = id;
           _broadcastSeen = true;
           _gattDelay?.cancel();
-          _rssi = result.rssi;
+          _rssi = validRssi(result.rssi) ?? _rssi;
           _handleBroadcast(broadcast, result.device);
           return;
         }
       }
 
       // 2) Check device name for GATT connection
-      final name = result.advertisementData.advName;
-      if (name.isNotEmpty && _matchesPrefix(name) && !_broadcastSeen) {
+      final name = result.advertisementData.advName.isNotEmpty
+          ? result.advertisementData.advName : result.device.platformName;
+      // The same OKOK header is present before the scale reports valid weight.
+      final broadcastHeader = mfData.values.any((b) =>
+          b.length == 13 && b[4] == 0x0A && b[5] == 0x01);
+      if ((_deviceId == id) || broadcastHeader || (name.isNotEmpty && _matchesPrefix(name))) {
         _deviceId = id;
-        _rssi = result.rssi;
+        _rssi = validRssi(result.rssi) ?? _rssi;
+        if (broadcastHeader) {
+          _broadcastSeen = true;
+          _gattDelay?.cancel();
+        }
         if (_currentState.status == BleStatus.scanning || _currentState.status == BleStatus.found) {
           _emit(BleState(status: BleStatus.found, deviceName: name, rssi: _rssi));
+        } else {
+          _emit(_currentState.copyWith(rssi: _rssi));
         }
-        if (!_connecting && !(_gattDelay?.isActive ?? false)) {
+        if (!_broadcastSeen && !_connecting && !_gattAttempted.contains(id) &&
+            !(_gattDelay?.isActive ?? false)) {
           final session = _session;
           _gattDelay = Timer(const Duration(milliseconds: 1800), () {
             if (_active && session == _session && !_broadcastSeen) {
@@ -262,6 +300,7 @@ class BleService {
   Future<void> _onDeviceFound(BluetoothDevice device, String name, int session) async {
     if (_connecting || !_active || session != _session) return;
     _connecting = true;
+    _gattAttempted.add(device.remoteId.str);
     try {
       if (FlutterBluePlus.isScanningNow) await FlutterBluePlus.stopScan();
       await _scanSubscription?.cancel();
@@ -281,18 +320,12 @@ class BleService {
           if (_currentState.status != BleStatus.stable) unawaited(_resumeScan(session));
         }
       });
-      await _discoverAndSubscribe(device);
-      if (!_active || session != _session) return;
-      _rssiTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
-        if (!_active || session != _session || !device.isConnected || _currentState.status == BleStatus.complete) return;
-        try {
-          final signal = await device.readRssi();
-          if (_active && session == _session) {
-            _rssi = signal;
-            _emit(_currentState.copyWith(rssi: signal));
-          }
-        } catch (_) {}
+      // Poll immediately, not only after GATT discovery completes.
+      unawaited(_pollRssi(device, session));
+      _rssiTimer = Timer.periodic(const Duration(milliseconds: 650), (_) {
+        unawaited(_pollRssi(device, session));
       });
+      await _discoverAndSubscribe(device, session);
     } catch (e) {
       debugPrint('BLE GATT fallback: ${e.runtimeType}');
       if (_active && session == _session) await _resumeScan(session);
@@ -301,19 +334,34 @@ class BleService {
     }
   }
 
+  Future<void> _pollRssi(BluetoothDevice device, int session) async {
+    if (_rssiReading || !_active || session != _session || !device.isConnected) return;
+    _rssiReading = true;
+    try {
+      final signal = validRssi(await device.readRssi());
+      if (signal != null && _active && session == _session && _currentState.status != BleStatus.complete) {
+        _rssi = signal;
+        _emit(_currentState.copyWith(rssi: signal));
+      }
+    } catch (_) {
+      // RSSI is informational; an unavailable sample never interrupts weighing.
+    } finally { _rssiReading = false; }
+  }
+
   Future<void> _resumeScan(int session) async {
     if (!_active || session != _session || _currentState.status == BleStatus.complete) return;
     await _disconnect();
     if (!_active || session != _session) return;
     _reading.reset();
     _deviceId = null;
-    _rssi = null;
-    _emit(const BleState(status: BleStatus.scanning));
+    _broadcastSeen = false;
+    _emit(BleState(status: BleStatus.scanning, rssi: _rssi));
     try { await _scan(session); } catch (_) {}
   }
 
-  Future<void> _discoverAndSubscribe(BluetoothDevice device) async {
+  Future<void> _discoverAndSubscribe(BluetoothDevice device, int session) async {
     final services = await device.discoverServices();
+    if (!_active || session != _session) return;
     _charSubscriptions = [];
 
     for (final service in services) {
@@ -322,8 +370,10 @@ class BleService {
         for (final char in service.characteristics) {
           if (char.uuid == BleConstants.chipseaNotifyCharUuid) {
             await char.setNotifyValue(true);
+            if (!_active || session != _session) return;
             _charSubscriptions!.add(
               char.onValueReceived.listen((value) {
+                if (!_active || session != _session) return;
                 final data = Uint8List.fromList(value);
                 final result = BleProtocolDecoder.decodeChipseaV1(data);
                 if (result != null) {
@@ -348,8 +398,10 @@ class BleService {
           // Weight characteristic
           if (char.uuid == BleConstants.chipseaV2WeightCharUuid) {
             await char.setNotifyValue(true);
+            if (!_active || session != _session) return;
             _charSubscriptions!.add(
               char.onValueReceived.listen((value) {
+                if (!_active || session != _session) return;
                 final data = Uint8List.fromList(value);
                 final result =
                     BleProtocolDecoder.decodeChipseaV2Weight(data);
@@ -369,8 +421,10 @@ class BleService {
           // BIA characteristic
           if (char.uuid == BleConstants.chipseaV2BiaCharUuid) {
             await char.setNotifyValue(true);
+            if (!_active || session != _session) return;
             _charSubscriptions!.add(
               char.onValueReceived.listen((value) {
+                if (!_active || session != _session) return;
                 final data = Uint8List.fromList(value);
                 final result =
                     BleProtocolDecoder.decodeChipseaV2Bia(data);
@@ -395,7 +449,7 @@ class BleService {
   // ── Helpers ────────────────────────────────────────────────────────────
 
   void _observe(BleState state) {
-    if (_currentState.status == BleStatus.complete || _deviceId == null) return;
+    if (!_active || _currentState.status == BleStatus.complete || _deviceId == null) return;
     final weight = state.weightKg;
     if (weight == null || weight <= 0) return;
     _emit(state.copyWith(status: state.isStable ? BleStatus.stable : BleStatus.measuring, rssi: _rssi));

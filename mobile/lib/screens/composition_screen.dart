@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:async';
+import '../services/cloud_sync.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -37,11 +39,15 @@ class _CompositionScreenState extends State<CompositionScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    CloudSync.instance.dataVersion.addListener(_reload);
     _loadData();
   }
 
+  void _reload() { if (mounted) unawaited(_loadData()); }
+
   @override
   void dispose() {
+    CloudSync.instance.dataVersion.removeListener(_reload);
     _tabController.dispose();
     super.dispose();
   }
@@ -50,7 +56,7 @@ class _CompositionScreenState extends State<CompositionScreen>
     final db = DatabaseHelper.instance;
     var user = await db.getActiveUser();
     if (user == null) {
-      setState(() => _loading = false);
+      if (mounted) setState(() { _user = null; _measurement = null; _prevMeasurement = null; _metrics = {}; _classifications = {}; _loading = false; });
       return;
     }
 
@@ -99,6 +105,7 @@ class _CompositionScreenState extends State<CompositionScreen>
       );
     }
 
+    if (!mounted) return;
     setState(() {
       _user = user;
       _measurement = m;

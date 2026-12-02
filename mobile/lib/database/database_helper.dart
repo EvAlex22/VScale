@@ -26,11 +26,12 @@ class DatabaseHelper {
     final path = join(dbPath, fileName);
     return openDatabase(
       path,
-      version: 4,
+      version: 5,
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await _createHealthTables(db);
         if (oldVersion < 3) await _addTracking(db);
         if (oldVersion < 4) await _addCloudSync(db);
+        if (oldVersion < 5) await _addHistoryDeletionGuard(db);
       },
       onCreate: _createDB,
     );
@@ -133,6 +134,7 @@ class DatabaseHelper {
 
     await _addTracking(db);
     await _addCloudSync(db);
+    await _addHistoryDeletionGuard(db);
 
     // Indexes for common queries
     await db.execute(
@@ -169,6 +171,11 @@ class DatabaseHelper {
       slot INTEGER PRIMARY KEY CHECK(slot = 1), owner TEXT NOT NULL,
       enabled INTEGER NOT NULL DEFAULT 0, baseline TEXT NOT NULL DEFAULT '{}'
     )''');
+  }
+
+  Future<void> _addHistoryDeletionGuard(Database db) async {
+    await db.execute('ALTER TABLE users ADD COLUMN history_cleared_ms INTEGER NOT NULL DEFAULT 0');
+    await db.execute('CREATE TABLE cloud_deleted_measurements (sync_id TEXT PRIMARY KEY)');
   }
 
   Future<({double? current, double? previous})> weeklyTrend(int userId) async {
@@ -315,6 +322,7 @@ class DatabaseHelper {
   Future<void> deleteMeasurement(int id) async {
     final db = await database;
     await db.transaction((txn) async {
+      await txn.rawInsert('INSERT OR IGNORE INTO cloud_deleted_measurements(sync_id) SELECT sync_id FROM measurements WHERE id = ?', [id]);
       await txn.delete('health_pending', where: 'measurement_id = ?', whereArgs: [id]);
       await txn.delete('measurements', where: 'id = ?', whereArgs: [id]);
     });
@@ -383,6 +391,8 @@ class DatabaseHelper {
   Future<void> clearHistory(int userId) async {
     final db = await database;
     await db.transaction((txn) async {
+      await txn.rawUpdate('UPDATE users SET history_cleared_ms = MAX(history_cleared_ms, ?) WHERE id = ?', [DateTime.now().millisecondsSinceEpoch, userId]);
+      await txn.rawInsert('INSERT OR IGNORE INTO cloud_deleted_measurements(sync_id) SELECT sync_id FROM measurements WHERE user_id = ?', [userId]);
       await txn.rawDelete('DELETE FROM health_pending WHERE measurement_id IN (SELECT id FROM measurements WHERE user_id = ?)', [userId]);
       await txn.delete('measurements', where: 'user_id = ?', whereArgs: [userId]);
     });
@@ -399,6 +409,7 @@ class DatabaseHelper {
       await txn.delete('measurements');
       await txn.delete('ble_devices');
       await txn.delete('users');
+      await txn.delete('cloud_deleted_measurements');
       await txn.update('cloud_state', {'enabled': 0, 'baseline': '{}'}, where: 'slot = 1');
     });
   }

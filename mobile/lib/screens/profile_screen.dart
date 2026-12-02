@@ -272,13 +272,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildHeader() {
     String title;
     if (_users.isEmpty) {
-      title = I18nService.t('combined.title');
+      title = I18nService.t('settings.title');
     } else if (_mode == _ProfileMode.editForm) {
       title = I18nService.t('profile.title');
     } else if (_mode == _ProfileMode.newForm) {
       title = I18nService.t('profile.new_profile');
     } else {
-      title = I18nService.t('combined.title');
+      title = I18nService.t('settings.title');
     }
 
     return Row(

@@ -31,7 +31,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   double? _weekDelta;
   bool _saving = false;
   bool _loading = true;
-  bool _hasSaved = false;
+  bool _hasSaved = true;
+  int _loadGeneration = 0;
+  bool _weighRequested = false;
 
   @override
   void initState() {
@@ -62,11 +64,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _loadData() async {
+    final generation = ++_loadGeneration;
     final db = DatabaseHelper.instance;
     final user = await db.getActiveUser();
+    if (!mounted || generation != _loadGeneration) return;
     if (user == null) {
       setState(() {
         _user = null;
+        _lastMeasurement = null;
+        _prevMeasurement = null;
+        _allMeasurements = [];
+        _goals = [];
+        _weekMean = null;
+        _weekDelta = null;
         _loading = false;
       });
       return;
@@ -89,7 +99,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       goals = await db.getGoals(user['id'] as int);
     }
 
-    if (mounted) {
+    if (mounted && generation == _loadGeneration) {
       setState(() {
         _weekMean = trend.current;
         _weekDelta = trend.current != null && trend.previous != null ? trend.current! - trend.previous! : null;
@@ -203,15 +213,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // Listen for BLE completion to save measurement
     ref.listen<AsyncValue<BleState>>(bleStateProvider, (previous, next) {
       next.whenData((state) {
-        if (state.status == BleStatus.complete && !_hasSaved) {
+        if (state.status == BleStatus.complete && _weighRequested && !_hasSaved) {
+          _weighRequested = false;
           _hasSaved = true;
           setState(() => _saving = true);
           _saveMeasurement(state).whenComplete(() {
             if (mounted) setState(() => _saving = false);
           });
         }
-        if (state.status == BleStatus.scanning) {
-          _hasSaved = false;
+        if (state.status == BleStatus.error || state.status == BleStatus.idle) {
+          _weighRequested = false;
         }
       });
     });
@@ -328,7 +339,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ],
           ),
         ),
-        _languagePicker(),
+        IconButton(
+          tooltip: I18nService.t('settings.title'),
+          icon: Icon(Icons.settings_outlined, color: AppColors.blue, size: 27),
+          onPressed: () async {
+            await context.push('/settings');
+            if (mounted) await _loadData();
+          },
+        ),
       ],
     );
   }
@@ -529,7 +547,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ? null
                 : () {
                     _hasSaved = false;
-                    ref.read(bleServiceProvider).startScan();
+                    _weighRequested = true;
+                    unawaited(ref.read(bleServiceProvider).startScan());
                   },
             style: ElevatedButton.styleFrom(
               backgroundColor: bgColor,
@@ -545,10 +564,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (isDisabled || isComplete) ...[
-                  _BleSignal(rssi: rssi, searching: searching),
-                  const SizedBox(width: 12),
-                ],
+                _BleSignal(rssi: rssi, searching: searching),
+                const SizedBox(width: 12),
                 Flexible(child: Text(label, textAlign: TextAlign.center,
                   style: const TextStyle(fontWeight: FontWeight.w800,
                     fontSize: 16, letterSpacing: 0.5))),
@@ -597,15 +614,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _loadData();
           },
         ),
-        SizedBox(width: 12),
-        _actionBtn(
-          icon: Icons.manage_accounts_outlined,
-          label: I18nService.t('combined.short'),
-          onTap: () async {
-            await context.push('/profile');
-            _loadData();
-          },
-        ),
+
 
       ],
     );
@@ -668,16 +677,17 @@ class _BleSignal extends StatelessWidget {
           children: [
             for (var i = 0; i < 4; i++)
               AnimatedContainer(duration: const Duration(milliseconds: 240),
-                margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                width: 5, height: 7.0 + i * 4,
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                width: 7, height: 7.0 + i * 4,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: i < count ? 1 : .27),
                   borderRadius: BorderRadius.circular(2))),
           ],
         )),
         const SizedBox(height: 3),
-        Text(rssi == null ? (searching ? 'BLE…' : 'BLE') : '$rssi dBm',
-          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+        Text(rssi == null ? (searching ? 'BLE …' : 'BLE —') : '$rssi dBm',
+          key: const ValueKey('ble-rssi'),
+          style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700)),
       ]),
     );
   }

@@ -73,7 +73,11 @@ void main() {
       expect(variants.where((w) => w.selected).single.variant, AnimalVariant.pronounced);
       final selected = tester.widget<Container>(find.byKey(const ValueKey('body-type-cell-0-2')));
       final decoration = selected.decoration as BoxDecoration;
-      expect((decoration.border as Border).top.color, AppColors.blue);
+      expect(decoration.color, AppColors.blue);
+      expect(decoration.border, isNull);
+      final other = tester.widget<Container>(find.byKey(const ValueKey('body-type-cell-0-0')));
+      expect((other.decoration as BoxDecoration).color, isNot(AppColors.bgMain));
+      expect((other.decoration as BoxDecoration).border, isNull);
       expect(tester.takeException(), isNull);
     }
 

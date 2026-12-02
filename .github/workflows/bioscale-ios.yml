@@ -63,7 +63,8 @@ jobs:
           # Configure Flutter and CocoaPods, then build the unsigned device target directly.
           # This avoids Flutter's post-build provisioning-profile check for the
           # deliberately unsigned artifact. TestFlight needs a separate signed archive.
-          flutter build ios --release --no-codesign --config-only
+          version=$(sed -n 's/^version: //p' pubspec.yaml)
+          flutter build ios --release --no-codesign --config-only --build-name="${version%+*}" --build-number="${version#*+}" --dart-define="VSCALE_VERSION=${version%+*}" --dart-define="VSCALE_BUILD=${version#*+}"
           cd ios
           pod install
           xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
@@ -75,6 +76,13 @@ jobs:
           mkdir Payload
           ditto "$RUNNER_TEMP/vscale-ios/Build/Products/Release-iphoneos/Runner.app" Payload/Runner.app
           test -x Payload/Runner.app/Runner
+          version=$(sed -n 's/^version: //p' mobile/pubspec.yaml)
+          actual_name=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/Runner.app/Info.plist)
+          actual_build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/Runner.app/Info.plist)
+          echo "Verified package version: $actual_name+$actual_build"
+          test "$actual_name" = "${version%+*}"
+          test "$actual_build" = "${version#*+}"
+          echo "VSCALE_PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
           /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' Payload/Runner.app/Info.plist
           # Let the Windows installer discover the required entitlement before re-signing.
           for framework in Payload/Runner.app/Frameworks/*.framework; do
@@ -88,6 +96,6 @@ jobs:
       - name: Save IPA
         uses: actions/upload-artifact@v6
         with:
-          name: VScale-iPhone
+          name: VScale-iPhone-${{ env.VSCALE_PACKAGE_VERSION }}
           path: VScale.ipa
           if-no-files-found: error

@@ -36,8 +36,8 @@ final _router = GoRouter(
         );
       },
     ),
-    GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
-    GoRoute(path: '/settings', redirect: (_, __) => '/profile'),
+    GoRoute(path: '/profile', redirect: (_, __) => '/settings'),
+    GoRoute(path: '/settings', builder: (_, __) => const ProfileScreen()),
   ],
 );
 

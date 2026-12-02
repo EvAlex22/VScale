@@ -137,11 +137,9 @@ class BodyTypeAnimal extends StatelessWidget {
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
             color: highlight
-                ? Color.alphaBlend(AppColors.blue.withValues(alpha: 0.24), AppColors.bgCard)
-                : AppColors.bgMain,
+                ? AppColors.blue
+                : Color.alphaBlend(AppColors.blue.withValues(alpha: AppColors.dark ? .12 : .07), AppColors.bgCard),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: highlight ? AppColors.blue : AppColors.borderLight,
-              width: highlight ? 2.5 : 1),
           ),
           child: animal == null
               ? const SizedBox.shrink()
@@ -185,8 +183,8 @@ class AnimalIllustration extends StatelessWidget {
 
   /// Tint the low-poly shading, not its alpha mask, to a theme-derived palette.
   static ColorFilter paletteFilter(Color accent, Color surface, bool selected) {
-    final low = Color.lerp(surface, accent, selected ? .72 : .60)!;
-    final high = Color.lerp(surface, accent, selected ? .15 : .22)!;
+    final low = selected ? Color.lerp(accent, Colors.black, .48)! : Color.lerp(accent, Colors.black, AppColors.dark ? .28 : .12)!;
+    final high = selected ? Colors.white : Color.lerp(accent, Colors.white, AppColors.dark ? .38 : .60)!;
     final lr = low.r * 255, lg = low.g * 255, lb = low.b * 255;
     final dr = high.r * 255 - lr, dg = high.g * 255 - lg, db = high.b * 255 - lb;
     return ColorFilter.matrix([
