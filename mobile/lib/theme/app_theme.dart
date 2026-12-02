@@ -12,6 +12,7 @@ class AppColors {
   static Color get textMuted => dark ? const Color(0xFF91A0A8) : const Color(0xFF8E9AAF);
   static Color get textLabel => dark ? const Color(0xFFC1CBD0) : const Color(0xFF4A5568);
   static Color get blue => dark ? const Color(0xFF2DD4BF) : const Color(0xFF007E80);
+  static Color get onBlue => dark ? const Color(0xFF0D1113) : Colors.white;
   static Color get blueLight => dark ? const Color(0x242DD4BF) : const Color(0x14007E80);
   static const green = Color(0xFF2ECC71);
   static const greenLight = Color(0x142ECC71);
@@ -81,6 +82,10 @@ class AppTheme {
       await file.writeAsString(value.name);
     } catch (_) {}
   }
+  static bool isDark(ThemeMode mode, Brightness brightness) =>
+      mode == ThemeMode.dark ||
+      (mode == ThemeMode.system && brightness == Brightness.dark);
+
   static ThemeData get lightTheme => build(false);
   static ThemeData get darkTheme => build(true);
   static ThemeData build(bool dark) {
@@ -114,7 +119,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.blue,
-          foregroundColor: Colors.white,
+          foregroundColor: AppColors.onBlue,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
