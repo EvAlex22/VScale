@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>GIDServerClientID</key>
+	<string>603766578981-4rkk0g986kbdsi04ldvrtib5j5pnm3hi.apps.googleusercontent.com</string>
 	<key>GIDClientID</key>
 	<string>603766578981-pheuukdsbseugtgtiekrdhpflebdeorh.apps.googleusercontent.com</string>
 	<key>CFBundleURLTypes</key>
@@ -20,7 +22,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>BioScale</string>
+	<string>VScale</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -28,13 +30,13 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>BioScale</string>
+	<string>VScale</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Save weight, BMI, body fat percentage and lean body mass from your selected BioScale profile to Apple Health.</string>
+	<string>Save weight, BMI, body fat percentage and lean body mass from your selected VScale profile to Apple Health.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>BioScale uses Bluetooth to connect to your smart scale and read body composition data.</string>
+	<string>VScale uses Bluetooth to connect to your smart scale and read body composition data.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>BioScale uses Bluetooth to connect to your smart scale and read body composition data.</string>
+	<string>VScale uses Bluetooth to connect to your smart scale and read body composition data.</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

@@ -31,6 +31,25 @@ import GoogleSignIn
       case "restore":
         guard configured && sdk.hasPreviousSignIn() else { reply(nil); return }
         sdk.restorePreviousSignIn { user, _ in reply(identity(user)) }
+      case "cloudIdentity":
+        guard Bundle.main.object(forInfoDictionaryKey: "GIDServerClientID") as? String != nil else {
+          reply(FlutterError(code: "cloud_config", message: nil, details: nil)); return
+        }
+        func sendToken(_ user: GIDGoogleUser?) {
+          guard let user = user else { reply(nil); return }
+          user.refreshTokensIfNeeded { refreshed, error in
+            if error != nil {
+              reply(FlutterError(code: "cloud_auth", message: nil, details: nil)); return
+            }
+            guard let refreshed = refreshed, let sub = refreshed.userID,
+                  let token = refreshed.idToken?.tokenString else { reply(nil); return }
+            reply(["sub": sub, "token": token])
+          }
+        }
+        if let user = sdk.currentUser { sendToken(user) }
+        else if sdk.hasPreviousSignIn() {
+          sdk.restorePreviousSignIn { user, _ in sendToken(user) }
+        } else { reply(nil) }
       case "signOut":
         sdk.signOut()
         reply(nil)
