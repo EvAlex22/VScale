@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -175,9 +177,55 @@ class AnimalIllustration extends StatelessWidget {
     final codec = await ui.instantiateImageCodec(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
     try {
-      return (await codec.getNextFrame()).image;
+      final original = (await codec.getNextFrame()).image;
+      try {
+        final data = await original.toByteData(format: ui.ImageByteFormat.rawRgba);
+        if (data == null) throw StateError('Unable to read animal atlas');
+        final rgba = Uint8List.fromList(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+        removeWhiteMatte(rgba, original.width, original.height);
+        final ready = Completer<ui.Image>();
+        ui.decodeImageFromPixels(rgba, original.width, original.height,
+          ui.PixelFormat.rgba8888, ready.complete);
+        return await ready.future;
+      } finally { original.dispose(); }
     } finally {
       codec.dispose();
+    }
+  }
+
+  /// The original WebP is opaque white, despite its intended transparent
+  /// appearance. Remove only near-white background connected to cell edges;
+  /// preserve the original low-poly animal shading and internal highlights.
+  static void removeWhiteMatte(Uint8List rgba, int width, int height) {
+    final cw = width ~/ 3, ch = height ~/ 4;
+    final seen = Uint8List(width * height);
+    final queue = <int>[];
+    for (var row = 0; row < 4; row++) {
+      for (var col = 0; col < 3; col++) {
+        final x0 = col * cw, y0 = row * ch;
+        final x1 = col == 2 ? width : x0 + cw;
+        final y1 = row == 3 ? height : y0 + ch;
+        queue.clear();
+        void visit(int x, int y) {
+          if (x < x0 || x >= x1 || y < y0 || y >= y1) return;
+          final i = y * width + x;
+          if (seen[i] != 0) return;
+          seen[i] = 1;
+          final o = i * 4;
+          final lo = math.min(rgba[o], math.min(rgba[o+1], rgba[o+2]));
+          final hi = math.max(rgba[o], math.max(rgba[o+1], rgba[o+2]));
+          if (rgba[o+3] == 0 || (lo >= 220 && hi - lo <= 22)) {
+            rgba[o] = rgba[o+1] = rgba[o+2] = rgba[o+3] = 0;
+            queue.add(i);
+          }
+        }
+        for (var x = x0; x < x1; x++) { visit(x,y0); visit(x,y1-1); }
+        for (var y = y0; y < y1; y++) { visit(x0,y); visit(x1-1,y); }
+        for (var n = 0; n < queue.length; n++) {
+          final i = queue[n], x = i % width, y = i ~/ width;
+          visit(x-1,y); visit(x+1,y); visit(x,y-1); visit(x,y+1);
+        }
+      }
     }
   }
 
@@ -210,21 +258,7 @@ class AnimalIllustration extends StatelessWidget {
             child: const SizedBox.expand(),
           );
         }
-        // The same bundled atlas remains visible during decode.
-        return LayoutBuilder(builder: (context, constraints) {
-          final w = math.min(constraints.maxWidth, constraints.maxHeight * 96 / 60);
-          final h = w * 60 / 96;
-          return Center(child: ClipRect(child: SizedBox(width: w, height: h,
-            child: Stack(clipBehavior: Clip.hardEdge, children: [
-              Positioned(left: -(animal.index % 3) * w,
-                top: -(animal.index ~/ 3) * h,
-                width: w * 3, height: h * 4,
-                child: ColorFiltered(colorFilter: filter,
-                  child: Image.asset(assetPath, fit: BoxFit.fill, excludeFromSemantics: true)),
-              ),
-            ]),
-          )));
-        });
+        return const SizedBox.expand();
       },
     );
   }

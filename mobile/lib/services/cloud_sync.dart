@@ -45,7 +45,12 @@ dynamic _mergeRecord(dynamic base, dynamic local, dynamic remote) {
 
 dynamic _mergeUser(dynamic base, dynamic local, dynamic remote) {
   if (local == null || remote == null || base == null) {
-    final result = _mergeRecord(base, local, remote);
+    dynamic withoutCutoff(dynamic record) {
+      if (record == null) return null;
+      final data = _userData(record)..remove('history_cleared_ms');
+      return {'kind':'users','data':data};
+    }
+    final result = _mergeRecord(withoutCutoff(base), withoutCutoff(local), withoutCutoff(remote));
     if (result == null) return null;
     return {'kind': 'users', 'data': {..._userData(result),
       'history_cleared_ms': [_cutoff(base), _cutoff(local), _cutoff(remote)].reduce((a,b) => a > b ? a : b)}};

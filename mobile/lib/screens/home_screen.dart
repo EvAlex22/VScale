@@ -342,7 +342,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         IconButton(
           tooltip: I18nService.t('settings.title'),
           icon: Icon(Icons.settings_outlined, color: AppColors.blue, size: 27),
-          onPressed: () async {
+          onPressed: _saving ? null : () async {
+            _weighRequested = false;
+            await ref.read(bleServiceProvider).stopScan();
+            if (!mounted) return;
             await context.push('/settings');
             if (mounted) await _loadData();
           },

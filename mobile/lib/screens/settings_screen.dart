@@ -302,7 +302,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
     final user = await db.getActiveUser();
     if (user != null) {
       await db.clearHistory(user['id'] as int);
-      await CloudSync.instance.sync();
+      CloudSync.instance.localChanged();
       await widget.onDataChanged?.call();
       _showMessage(I18nService.t('settings.history_cleared'), true);
     }
@@ -317,6 +317,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
     if (confirmed != true || !mounted) return;
     await CloudSync.instance.disable();
     await DatabaseHelper.instance.deleteAllData();
+    CloudSync.instance.localChanged();
     await widget.onDataChanged?.call();
     _showMessage(I18nService.t('settings.all_deleted'), true);
   }

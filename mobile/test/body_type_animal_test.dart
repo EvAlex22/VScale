@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +38,17 @@ void main() {
     expect(deer(12, 0), AnimalVariant.pronounced);
   });
 
+  test('white matte is removed but colored animal pixels are preserved', () {
+    final pixels = Uint8List.fromList(List.generate(12*16*4, (i) => 255));
+    final offset = (1*12+1)*4;
+    pixels[offset] = 60;
+    pixels[offset+1] = 100;
+    pixels[offset+2] = 120;
+    AnimalIllustration.removeWhiteMatte(pixels,12,16);
+    expect(pixels[3],0);
+    expect(pixels[offset+3],255);
+    expect(pixels[offset],60);
+  });
   test('approved atlas is bundled', () async {
     final bytes = await rootBundle.load(AnimalIllustration.assetPath);
     expect(bytes.lengthInBytes, 4650);
