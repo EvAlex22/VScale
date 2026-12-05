@@ -161,7 +161,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
               _sectionLabel(I18nService.t('settings.about')),
               _buildCard([
                 Text(
-                  'VScale v${const String.fromEnvironment('VSCALE_VERSION', defaultValue: '1.8.0')} · Build ${const String.fromEnvironment('VSCALE_BUILD', defaultValue: '17')}',
+                  'VScale v${const String.fromEnvironment('VSCALE_VERSION', defaultValue: '1.8.1')} · Build ${const String.fromEnvironment('VSCALE_BUILD', defaultValue: '18')}',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,

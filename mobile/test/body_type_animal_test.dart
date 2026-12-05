@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,21 +38,27 @@ void main() {
     expect(deer(12, 0), AnimalVariant.pronounced);
   });
 
-  test('white matte is removed but colored animal pixels are preserved', () {
-    final pixels = Uint8List.fromList(List.generate(12*16*4, (i) => 255));
-    final offset = (1*12+1)*4;
-    pixels[offset] = 60;
-    pixels[offset+1] = 100;
-    pixels[offset+2] = 120;
-    AnimalIllustration.removeWhiteMatte(pixels,12,16);
-    expect(pixels[3],0);
-    expect(pixels[offset+3],255);
-    expect(pixels[offset],60);
-  });
-  test('approved atlas is bundled', () async {
+  test('new PNG atlas has real transparency and opaque animal pixels', () async {
     final bytes = await rootBundle.load(AnimalIllustration.assetPath);
-    expect(bytes.lengthInBytes, 4650);
-    expect(bytes.getUint8(0), 0x52);
+    expect(bytes.getUint8(0), 0x89);
+    final image = await AnimalIllustration.loadAtlas();
+    expect(image.width, 216);
+    expect(image.height, 216);
+    final rgba = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    for (var r = 0; r < 4; r++) {
+      for (var c = 0; c < 3; c++) {
+        final corner = (r * 54 * 216 + c * 72) * 4 + 3;
+        expect(rgba.getUint8(corner), 0);
+      }
+    }
+    var opaque = 0;
+    var transparent = 0;
+    for (var i = 3; i < rgba.lengthInBytes; i += 4) {
+      if (rgba.getUint8(i) == 255) opaque++;
+      if (rgba.getUint8(i) == 0) transparent++;
+    }
+    expect(opaque, greaterThan(1000));
+    expect(transparent, greaterThan(1000));
   });
 
   testWidgets('full grid, selected accent, no labels, both themes, children neutral', (tester) async {
@@ -88,7 +94,7 @@ void main() {
       expect(decoration.color, AppColors.blue);
       expect(decoration.border, isNull);
       final other = tester.widget<Container>(find.byKey(const ValueKey('body-type-cell-0-0')));
-      expect((other.decoration as BoxDecoration).color, AppColors.bgCard);
+      expect((other.decoration as BoxDecoration).color, Colors.transparent);
       expect((other.decoration as BoxDecoration).border, isNull);
       expect(tester.takeException(), isNull);
     }

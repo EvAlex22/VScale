@@ -329,17 +329,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '${_greeting()}, ${_user?['name']?.toString().split(' ').first ?? ''}',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+              SizedBox(
+                height: 26,
+                width: double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    '${_greeting()}, ${_user?['name']?.toString().trim().split(' ').first ?? ''}',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                 ),
               ),
               SizedBox(height: 2),
               Text(
                 I18nService.t('overview.app_subtitle'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textMuted,
@@ -576,9 +587,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 _BleSignal(rssi: rssi, searching: searching),
                 const SizedBox(width: 12),
-                Flexible(child: Text(label, textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w800,
-                    fontSize: 16, letterSpacing: 0.5))),
+                Flexible(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(label, textAlign: TextAlign.center, maxLines: 2,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(
+                    BleSignalTracker.description(rssi),
+                    key: const ValueKey('ble-rssi'),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                ])),
               ],
             ),
           ),
@@ -630,22 +647,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       });
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      OutlinedButton.icon(
+      TextButton.icon(
         key: const ValueKey('guest-weigh-button'),
         onPressed: _saving || _weighRequested ? null : () => _beginWeigh(guest: true),
         icon: const Icon(Icons.person_outline),
         label: Text(label, textAlign: TextAlign.center),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.blue,
-          padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
-          side: BorderSide(color: AppColors.blue),
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.textSecondary,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
       ),
       if (_guestMode && _weighRequested)
-        Text('BLE ${rssi == null ? "…" : "$rssi dBm"}',
+        Text(BleSignalTracker.description(rssi),
           textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
-      Text(I18nService.t('guest.private'), textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+      if (_guestMode && _weighRequested)
+        Text(I18nService.t('guest.private'), textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
       if (_guestMode && _weighRequested)
         TextButton(onPressed: () async {
           setState(() { _weighRequested = false; _guestMode = false; });
@@ -744,10 +761,7 @@ class _BleSignal extends StatelessWidget {
                   borderRadius: BorderRadius.circular(2))),
           ],
         )),
-        const SizedBox(height: 3),
-        Text(rssi == null ? (searching ? 'BLE …' : 'BLE —') : '$rssi dBm',
-          key: const ValueKey('ble-rssi'),
-          style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700)),
+
       ]),
     );
   }

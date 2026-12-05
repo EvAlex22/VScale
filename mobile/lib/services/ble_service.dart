@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
@@ -45,6 +46,7 @@ class BleState {
     String? deviceName,
     String? errorMessage,
     int? rssi,
+    bool clearRssi = false,
   }) {
     return BleState(
       status: status ?? this.status,
@@ -54,7 +56,7 @@ class BleState {
       isFinalBia: isFinalBia ?? this.isFinalBia,
       deviceName: deviceName ?? this.deviceName,
       errorMessage: errorMessage ?? this.errorMessage,
-      rssi: rssi ?? this.rssi,
+      rssi: clearRssi ? null : rssi ?? this.rssi,
     );
   }
 
@@ -68,6 +70,40 @@ class BleState {
 // Service
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// Signal samples are based only on received packets or GATT readRssi.
+class BleSignalTracker {
+  static const staleAfter = Duration(seconds: 3);
+  double? _smoothed;
+  DateTime? _last;
+
+  int? sample(int raw, DateTime now) {
+    if (BleService.validRssi(raw) == null) return current(now);
+    if (current(now) == null) _smoothed = null;
+    _smoothed = _smoothed == null ? raw.toDouble() : _smoothed! * .55 + raw * .45;
+    _last = now;
+    return _smoothed!.round();
+  }
+
+  int? current(DateTime now) =>
+      _last == null || now.difference(_last!) >= staleAfter ? null : _smoothed?.round();
+
+  void reset() { _last = null; _smoothed = null; }
+
+  // Uncalibrated indoor path-loss model, not a physical range measurement.
+  static double? estimateMeters(int? rssi, {double referenceAtOneMeter = -59, double exponent = 2.2}) {
+    if (rssi == null || BleService.validRssi(rssi) == null || exponent <= 0) return null;
+    return math.pow(10, (referenceAtOneMeter - rssi) / (10 * exponent))
+        .toDouble().clamp(.2, 30.0).toDouble();
+  }
+
+  static String description(int? rssi) {
+    final meters = estimateMeters(rssi);
+    if (rssi == null || meters == null) return 'BLE —';
+    final distance = meters >= 30 ? '30+ m' : '${meters.toStringAsFixed(meters < 10 ? 1 : 0)} m';
+    return 'BLE $rssi dBm · ≈$distance';
+  }
+}
+
 class BleService {
   final _stateController = StreamController<BleState>.broadcast();
   Stream<BleState> get stateStream => _stateController.stream;
@@ -79,6 +115,8 @@ class BleService {
   BluetoothDevice? _connectedDevice;
   String? _deviceId;
   int? _rssi;
+  final _signal = BleSignalTracker();
+  Timer? _signalExpiry;
   int _session = 0;
   bool _starting = false;
   bool _optionsSet = false;
@@ -96,11 +134,12 @@ class BleService {
   late final _reading = ScaleReading((weight, impedance) {
     _emit(BleState(status: BleStatus.complete, weightKg: weight,
         impedance: impedance, isStable: true, isFinalBia: impedance != null,
-        deviceName: _currentState.deviceName, rssi: _rssi));
+        deviceName: _currentState.deviceName));
     _deadline?.cancel();
     _gattDelay?.cancel();
     _rssiTimer?.cancel();
     _active = false;
+    _resetSignal();
     _cleanup = _stopRadio();
   });
   BleState _currentState = const BleState();
@@ -112,6 +151,7 @@ class BleService {
     _starting = true;
     final session = ++_session;
     _active = false;
+    _resetSignal();
     _emit(const BleState(status: BleStatus.scanning));
     try {
       // Disable CoreBluetooth's automatic power alert before initializing the
@@ -141,11 +181,18 @@ class BleService {
       if (session != _session) return;
       _reading.reset();
       _deviceId = null;
-      _rssi = null;
+      _resetSignal();
       _broadcastSeen = false;
       _gattAttempted.clear();
       _connecting = false;
       _active = true;
+      _signalExpiry = Timer.periodic(const Duration(milliseconds: 500), (_) {
+        if (!_active || session != _session) return;
+        if (_rssi != null && _signal.current(DateTime.now()) == null) {
+          _rssi = null;
+          _emit(_currentState.copyWith(clearRssi: true));
+        }
+      });
       _deadline = Timer(const Duration(seconds: 45), () {
         if (session != _session || !_active || _currentState.status == BleStatus.complete) return;
         _active = false;
@@ -187,6 +234,7 @@ class BleService {
   }
 
   Future<void> _stopRadio() async {
+    _resetSignal();
     _gattDelay?.cancel();
     _rssiTimer?.cancel();
     await _scanSubscription?.cancel();
@@ -218,6 +266,21 @@ class BleService {
     _stateController.close();
   }
 
+  void _resetSignal() {
+    _signalExpiry?.cancel();
+    _signalExpiry = null;
+    _signal.reset();
+    _rssi = null;
+  }
+
+  void _acceptRssi(int raw) {
+    final next = _signal.sample(raw, DateTime.now());
+    if (next != _rssi) {
+      _rssi = next;
+      _emit(_currentState.copyWith(rssi: next, clearRssi: next == null));
+    }
+  }
+
   // ── Scan handling ──────────────────────────────────────────────────────
 
   void _onScanResults(List<ScanResult> results) {
@@ -236,7 +299,7 @@ class BleService {
           _deviceId = id;
           _broadcastSeen = true;
           _gattDelay?.cancel();
-          _rssi = validRssi(result.rssi) ?? _rssi;
+          _acceptRssi(result.rssi);
           _handleBroadcast(broadcast, result.device);
           return;
         }
@@ -250,7 +313,7 @@ class BleService {
           b.length == 13 && b[4] == 0x0A && b[5] == 0x01);
       if ((_deviceId == id) || broadcastHeader || (name.isNotEmpty && _matchesPrefix(name))) {
         _deviceId = id;
-        _rssi = validRssi(result.rssi) ?? _rssi;
+        _acceptRssi(result.rssi);
         if (broadcastHeader) {
           _broadcastSeen = true;
           _gattDelay?.cancel();
@@ -340,8 +403,7 @@ class BleService {
     try {
       final signal = validRssi(await device.readRssi());
       if (signal != null && _active && session == _session && _currentState.status != BleStatus.complete) {
-        _rssi = signal;
-        _emit(_currentState.copyWith(rssi: signal));
+        _acceptRssi(signal);
       }
     } catch (_) {
       // RSSI is informational; an unavailable sample never interrupts weighing.
@@ -355,7 +417,9 @@ class BleService {
     _reading.reset();
     _deviceId = null;
     _broadcastSeen = false;
-    _emit(BleState(status: BleStatus.scanning, rssi: _rssi));
+    _signal.reset();
+    _rssi = null;
+    _emit(const BleState(status: BleStatus.scanning));
     try { await _scan(session); } catch (_) {}
   }
 
@@ -452,7 +516,7 @@ class BleService {
     if (!_active || _currentState.status == BleStatus.complete || _deviceId == null) return;
     final weight = state.weightKg;
     if (weight == null || weight <= 0) return;
-    _emit(state.copyWith(status: state.isStable ? BleStatus.stable : BleStatus.measuring, rssi: _rssi));
+    _emit(state.copyWith(status: state.isStable ? BleStatus.stable : BleStatus.measuring, rssi: _rssi, clearRssi: _rssi == null));
     _reading.receive(weight, stable: state.isStable, impedance: state.impedance);
   }
 

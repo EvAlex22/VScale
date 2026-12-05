@@ -1,6 +1,4 @@
 import 'dart:math' as math;
-import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -140,7 +138,7 @@ class BodyTypeAnimal extends StatelessWidget {
           decoration: BoxDecoration(
             color: highlight
                 ? AppColors.blue
-                : AppColors.bgCard,
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: animal == null
@@ -165,88 +163,24 @@ class AnimalIllustration extends StatelessWidget {
   final BodyAnimal animal;
   final AnimalVariant variant;
   final bool selected;
-  static const assetPath = 'assets/images/body_animals.webp';
+  // New illustration artwork, exported as indexed PNG with transparency.
+  // No matte removal, tint matrix, or background is applied at runtime.
+  static const assetPath = 'assets/images/body_animals_181.png';
   static Future<ui.Image>? _atlas;
 
-  static Future<ui.Image> loadAtlas() {
-    return _atlas ??= _decode();
-  }
+  static Future<ui.Image> loadAtlas() => _atlas ??= _decode();
 
   static Future<ui.Image> _decode() async {
     final data = await rootBundle.load(assetPath);
     final codec = await ui.instantiateImageCodec(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
-    try {
-      final original = (await codec.getNextFrame()).image;
-      try {
-        final data = await original.toByteData(format: ui.ImageByteFormat.rawRgba);
-        if (data == null) throw StateError('Unable to read animal atlas');
-        final rgba = Uint8List.fromList(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
-        removeWhiteMatte(rgba, original.width, original.height);
-        final ready = Completer<ui.Image>();
-        ui.decodeImageFromPixels(rgba, original.width, original.height,
-          ui.PixelFormat.rgba8888, ready.complete);
-        return await ready.future;
-      } finally { original.dispose(); }
-    } finally {
-      codec.dispose();
-    }
-  }
-
-  /// The original WebP is opaque white, despite its intended transparent
-  /// appearance. Remove only near-white background connected to cell edges;
-  /// preserve the original low-poly animal shading and internal highlights.
-  static void removeWhiteMatte(Uint8List rgba, int width, int height) {
-    final cw = width ~/ 3, ch = height ~/ 4;
-    final seen = Uint8List(width * height);
-    final queue = <int>[];
-    for (var row = 0; row < 4; row++) {
-      for (var col = 0; col < 3; col++) {
-        final x0 = col * cw, y0 = row * ch;
-        final x1 = col == 2 ? width : x0 + cw;
-        final y1 = row == 3 ? height : y0 + ch;
-        queue.clear();
-        void visit(int x, int y) {
-          if (x < x0 || x >= x1 || y < y0 || y >= y1) return;
-          final i = y * width + x;
-          if (seen[i] != 0) return;
-          seen[i] = 1;
-          final o = i * 4;
-          final lo = math.min(rgba[o], math.min(rgba[o+1], rgba[o+2]));
-          final hi = math.max(rgba[o], math.max(rgba[o+1], rgba[o+2]));
-          if (rgba[o+3] == 0 || (lo >= 220 && hi - lo <= 22)) {
-            rgba[o] = rgba[o+1] = rgba[o+2] = rgba[o+3] = 0;
-            queue.add(i);
-          }
-        }
-        for (var x = x0; x < x1; x++) { visit(x,y0); visit(x,y1-1); }
-        for (var y = y0; y < y1; y++) { visit(x0,y); visit(x1-1,y); }
-        for (var n = 0; n < queue.length; n++) {
-          final i = queue[n], x = i % width, y = i ~/ width;
-          visit(x-1,y); visit(x+1,y); visit(x,y-1); visit(x,y+1);
-        }
-      }
-    }
-  }
-
-  /// Tint the low-poly shading, not its alpha mask, to a theme-derived palette.
-  static ColorFilter paletteFilter(Color accent, Color surface, bool selected) {
-    final low = selected ? Color.lerp(accent, Colors.black, .48)! : Color.lerp(accent, Colors.black, AppColors.dark ? .28 : .12)!;
-    final high = selected ? Colors.white : Color.lerp(accent, Colors.white, AppColors.dark ? .38 : .60)!;
-    final lr = low.r * 255, lg = low.g * 255, lb = low.b * 255;
-    final dr = high.r * 255 - lr, dg = high.g * 255 - lg, db = high.b * 255 - lb;
-    return ColorFilter.matrix([
-      .2126 * dr / 255, .7152 * dr / 255, .0722 * dr / 255, 0, lr,
-      .2126 * dg / 255, .7152 * dg / 255, .0722 * dg / 255, 0, lg,
-      .2126 * db / 255, .7152 * db / 255, .0722 * db / 255, 0, lb,
-      0, 0, 0, 1, 0,
-    ]);
+    try { return (await codec.getNextFrame()).image; }
+    finally { codec.dispose(); }
   }
 
   @override
   Widget build(BuildContext context) {
     Theme.of(context);
-    final filter = paletteFilter(AppColors.blue, AppColors.bgCard, selected);
     return FutureBuilder<ui.Image>(
       future: loadAtlas(),
       builder: (context, snapshot) {
@@ -254,7 +188,7 @@ class AnimalIllustration extends StatelessWidget {
           return CustomPaint(
             key: ValueKey('animal-${animal.name}-${variant.name}'),
             painter: AnimalVariantPainter(atlas: snapshot.data!, animal: animal,
-              variant: variant, filter: filter),
+              variant: variant),
             child: const SizedBox.expand(),
           );
         }
@@ -266,11 +200,10 @@ class AnimalIllustration extends StatelessWidget {
 
 class AnimalVariantPainter extends CustomPainter {
   const AnimalVariantPainter({required this.atlas, required this.animal,
-    required this.variant, required this.filter});
+    required this.variant});
   final ui.Image atlas;
   final BodyAnimal animal;
   final AnimalVariant variant;
-  final ColorFilter filter;
 
   // (torso center x, half-width, upper y, belly y), in cell coordinates.
   // These match the poses of the eleven illustrations in the approved atlas.
@@ -304,7 +237,7 @@ class AnimalVariantPainter extends CustomPainter {
     final srcX = animal.index % 3 * cw, srcY = animal.index ~/ 3 * ch;
     final scale = math.min(size.width / cw, size.height / ch);
     final w = cw * scale, h = ch * scale;
-    final paint = Paint()..filterQuality = FilterQuality.low..colorFilter = filter;
+    final paint = Paint()..filterQuality = FilterQuality.low;
     canvas.save();
     canvas.translate((size.width - w) / 2, (size.height - h) / 2);
     canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
@@ -344,5 +277,5 @@ class AnimalVariantPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant AnimalVariantPainter oldDelegate) =>
       oldDelegate.atlas != atlas || oldDelegate.animal != animal ||
-      oldDelegate.variant != variant || oldDelegate.filter != filter;
+      oldDelegate.variant != variant;
 }
