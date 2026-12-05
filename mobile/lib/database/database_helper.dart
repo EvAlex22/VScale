@@ -26,10 +26,13 @@ class DatabaseHelper {
     final path = join(dbPath, fileName);
     return openDatabase(
       path,
-      version: 3,
+      version: 6,
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) await _createHealthTables(db);
         if (oldVersion < 3) await _addTracking(db);
+        if (oldVersion < 4) await _addCloudSync(db);
+        if (oldVersion < 5) await _addHistoryDeletionGuard(db);
+        if (oldVersion < 6) await _singleProfile(db, resetLegacy: true);
       },
       onCreate: _createDB,
     );
@@ -131,6 +134,9 @@ class DatabaseHelper {
     await _createHealthTables(db);
 
     await _addTracking(db);
+    await _addCloudSync(db);
+    await _addHistoryDeletionGuard(db);
+    await _singleProfile(db, resetLegacy: false);
 
     // Indexes for common queries
     await db.execute(
@@ -151,6 +157,39 @@ class DatabaseHelper {
     await db.execute('ALTER TABLE measurements ADD COLUMN health_saved INTEGER NOT NULL DEFAULT 0');
     await db.execute('ALTER TABLE users ADD COLUMN google_id TEXT');
     await db.execute('CREATE UNIQUE INDEX idx_users_google ON users(google_id)');
+  }
+
+  Future<void> _addCloudSync(Database db) async {
+    for (final table in ['users', 'measurements', 'goals', 'fasting_sessions']) {
+      await db.execute('ALTER TABLE $table ADD COLUMN sync_id TEXT');
+      await db.execute('UPDATE $table SET sync_id = lower(hex(randomblob(16))) WHERE sync_id IS NULL');
+      await db.execute('CREATE UNIQUE INDEX idx_${table}_sync ON $table(sync_id)');
+      await db.execute('''CREATE TRIGGER sync_id_$table AFTER INSERT ON $table
+        WHEN NEW.sync_id IS NULL BEGIN
+          UPDATE $table SET sync_id = lower(hex(randomblob(16))) WHERE id = NEW.id;
+        END''');
+    }
+    await db.execute('''CREATE TABLE cloud_state (
+      slot INTEGER PRIMARY KEY CHECK(slot = 1), owner TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 0, baseline TEXT NOT NULL DEFAULT '{}'
+    )''');
+  }
+
+  Future<void> _addHistoryDeletionGuard(Database db) async {
+    await db.execute('ALTER TABLE users ADD COLUMN history_cleared_ms INTEGER NOT NULL DEFAULT 0');
+    await db.execute('CREATE TABLE cloud_deleted_measurements (sync_id TEXT PRIMARY KEY)');
+  }
+
+  Future<void> _singleProfile(Database db, {required bool resetLegacy}) async {
+    if (resetLegacy) {
+      // Explicit product migration: old family profiles are not reassigned.
+      for (final table in ['health_pending', 'health_profile', 'fasting_sessions',
+          'goals', 'measurements', 'users', 'cloud_deleted_measurements', 'cloud_state']) {
+        await db.delete(table);
+      }
+    }
+    await db.execute('ALTER TABLE users ADD COLUMN personal_profile INTEGER NOT NULL DEFAULT 1 CHECK(personal_profile = 1)');
+    await db.execute('CREATE UNIQUE INDEX idx_single_personal_profile ON users ((1))');
   }
 
   Future<({double? current, double? previous})> weeklyTrend(int userId) async {
@@ -208,12 +247,18 @@ class DatabaseHelper {
 
   Future<int> insertUser(Map<String, dynamic> user) async {
     final db = await database;
-    return db.insert('users', user);
+    return db.insert('users', {...user, 'personal_profile': 1, 'is_active': 1});
   }
 
   Future<List<Map<String, dynamic>>> getUsers() async {
     final db = await database;
     return db.query('users', orderBy: 'name ASC');
+  }
+
+  Future<Map<String, dynamic>?> getUser(int id) async {
+    final db = await database;
+    final rows = await db.query('users', where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : rows.first;
   }
 
   Future<Map<String, dynamic>?> getActiveUser() async {
@@ -235,7 +280,7 @@ class DatabaseHelper {
       // Activate the chosen user
       await txn.update(
         'users',
-        {'is_active': 1, 'updated_at': DateTime.now().toIso8601String()},
+        {'is_active': 1},
         where: 'id = ?',
         whereArgs: [userId],
       );
@@ -291,6 +336,7 @@ class DatabaseHelper {
   Future<void> deleteMeasurement(int id) async {
     final db = await database;
     await db.transaction((txn) async {
+      await txn.rawInsert('INSERT OR IGNORE INTO cloud_deleted_measurements(sync_id) SELECT sync_id FROM measurements WHERE id = ?', [id]);
       await txn.delete('health_pending', where: 'measurement_id = ?', whereArgs: [id]);
       await txn.delete('measurements', where: 'id = ?', whereArgs: [id]);
     });
@@ -337,10 +383,11 @@ class DatabaseHelper {
 
     if (rows.isEmpty) return '';
 
-    final header = rows.first.keys.join(',');
+    final columns = rows.first.keys.where((key) => key != 'sync_id').toList();
+    final header = columns.join(',');
     final lines = <String>[header];
     for (final row in rows) {
-      final values = row.values.map((v) {
+      final values = columns.map((key) { final v = row[key];
         if (v == null) return '';
         final s = v.toString();
         // Escape values that contain commas or quotes
@@ -358,6 +405,8 @@ class DatabaseHelper {
   Future<void> clearHistory(int userId) async {
     final db = await database;
     await db.transaction((txn) async {
+      await txn.rawUpdate('UPDATE users SET history_cleared_ms = MAX(history_cleared_ms, ?) WHERE id = ?', [DateTime.now().millisecondsSinceEpoch, userId]);
+      await txn.rawInsert('INSERT OR IGNORE INTO cloud_deleted_measurements(sync_id) SELECT sync_id FROM measurements WHERE user_id = ?', [userId]);
       await txn.rawDelete('DELETE FROM health_pending WHERE measurement_id IN (SELECT id FROM measurements WHERE user_id = ?)', [userId]);
       await txn.delete('measurements', where: 'user_id = ?', whereArgs: [userId]);
     });
@@ -374,6 +423,8 @@ class DatabaseHelper {
       await txn.delete('measurements');
       await txn.delete('ble_devices');
       await txn.delete('users');
+      await txn.delete('cloud_deleted_measurements');
+      await txn.update('cloud_state', {'enabled': 0, 'baseline': '{}'}, where: 'slot = 1');
     });
   }
 

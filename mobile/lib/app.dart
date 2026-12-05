@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'services/i18n_service.dart';
+import 'services/cloud_sync.dart';
+import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'theme/app_theme.dart';
+import 'package:flutter/services.dart';
 import 'screens/home_screen.dart';
 import 'screens/composition_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/comparison_screen.dart';
 import 'screens/profile_screen.dart';
-import 'screens/settings_screen.dart';
 
 final _router = GoRouter(
   initialLocation: '/',
@@ -34,23 +36,40 @@ final _router = GoRouter(
         );
       },
     ),
-    GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
-    GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
+    GoRoute(path: '/profile', redirect: (_, __) => '/settings'),
+    GoRoute(path: '/settings', builder: (_, __) => const ProfileScreen()),
   ],
 );
 
-class BioScaleApp extends StatefulWidget {
-  const BioScaleApp({super.key});
+class VScaleApp extends StatefulWidget {
+  const VScaleApp({super.key});
 
   @override
-  State<BioScaleApp> createState() => _BioScaleAppState();
+  State<VScaleApp> createState() => _VScaleAppState();
 }
 
-class _BioScaleAppState extends State<BioScaleApp> {
+class _VScaleAppState extends State<VScaleApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    AppTheme.restoreMode();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(CloudSync.instance.init());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(CloudSync.instance.sync());
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (AppTheme.mode.value == ThemeMode.system && mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
@@ -58,7 +77,7 @@ class _BioScaleAppState extends State<BioScaleApp> {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: AppTheme.mode,
       builder: (context, mode, _) {
-        final dark = mode == ThemeMode.dark || (mode == ThemeMode.system && MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+        final dark = AppTheme.isDark(mode, WidgetsBinding.instance.platformDispatcher.platformBrightness);
         return ValueListenableBuilder<String>(
       valueListenable: I18nService.language,
       builder: (_, language, __) => MaterialApp.router(
@@ -67,9 +86,12 @@ class _BioScaleAppState extends State<BioScaleApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       title: 'VScale',
       theme: AppTheme.build(dark),
-      builder: (context, child) => Directionality(
-        textDirection: language == 'he' ? TextDirection.rtl : TextDirection.ltr,
-        child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Directionality(
+          textDirection: language == 'he' ? TextDirection.rtl : TextDirection.ltr,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       routerConfig: _router,
       debugShowCheckedModeBanner: false,

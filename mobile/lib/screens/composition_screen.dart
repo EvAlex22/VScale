@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:async';
+import '../services/cloud_sync.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -37,26 +39,37 @@ class _CompositionScreenState extends State<CompositionScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    CloudSync.instance.dataVersion.addListener(_reload);
     _loadData();
   }
 
+  void _reload() { if (mounted) unawaited(_loadData()); }
+
   @override
   void dispose() {
+    CloudSync.instance.dataVersion.removeListener(_reload);
     _tabController.dispose();
     super.dispose();
   }
 
   Future<void> _loadData() async {
     final db = DatabaseHelper.instance;
-    final user = await db.getActiveUser();
+    var user = await db.getActiveUser();
     if (user == null) {
-      setState(() => _loading = false);
+      if (mounted) setState(() { _user = null; _measurement = null; _prevMeasurement = null; _metrics = {}; _classifications = {}; _loading = false; });
       return;
     }
 
     Map<String, dynamic>? m;
     if (widget.measurementId != null) {
       m = await db.getMeasurement(widget.measurementId!);
+      if (m != null && m['user_id'] != user['id']) {
+        user = await db.getUser(m['user_id'] as int);
+        if (user == null) {
+          if (mounted) setState(() => _loading = false);
+          return;
+        }
+      }
     } else {
       final measurements = await db.getMeasurements(user['id'] as int, limit: 1);
       m = measurements.isNotEmpty ? measurements.first : null;
@@ -92,6 +105,7 @@ class _CompositionScreenState extends State<CompositionScreen>
       );
     }
 
+    if (!mounted) return;
     setState(() {
       _user = user;
       _measurement = m;
@@ -192,7 +206,7 @@ class _CompositionScreenState extends State<CompositionScreen>
           borderRadius: BorderRadius.circular(10),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: Colors.white,
+        labelColor: AppColors.onBlue,
         unselectedLabelColor: AppColors.textSecondary,
         labelStyle: TextStyle(
           fontSize: 13,
@@ -337,7 +351,7 @@ class _CompositionScreenState extends State<CompositionScreen>
                 onPressed: () => context.push('/history'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.blue,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.onBlue,
                   padding: EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -361,6 +375,7 @@ class _CompositionScreenState extends State<CompositionScreen>
       metrics: _metrics,
       classifications: _classifications,
       sex: _user!['sex'] as String,
+      age: (_user!['age'] as num).toInt(),
     );
   }
 
@@ -378,7 +393,7 @@ class _CompositionScreenState extends State<CompositionScreen>
 
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'BioScale - ${I18nService.t('composition.title')}',
+        text: 'VScale - ${I18nService.t('composition.title')}',
       );
     } catch (e) {
       debugPrint('Share error: $e');
